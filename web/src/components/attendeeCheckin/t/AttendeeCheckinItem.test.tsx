@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { AttendeeCheckinItem } from "../AttendeeCheckinItem";
 
 describe("AttendeeCheckinItem", () => {
@@ -53,5 +53,61 @@ describe("AttendeeCheckinItem", () => {
     const tagChip = screen.getByText("First aid").closest(".MuiChip-root");
     expect(emailChip).toHaveClass("MuiChip-sizeSmall");
     expect(tagChip).toHaveClass("MuiChip-sizeSmall");
+  });
+
+  it("opens undo without checking in again when its button is tapped", () => {
+    const onCheckin = vi.fn();
+    const onUndo = vi.fn();
+    const attendee = {
+      id: "attendee-1",
+      name: "Alex Example",
+      email: "alex@example.com",
+      phone: "",
+    };
+
+    render(
+      <AttendeeCheckinItem
+        attendee={attendee}
+        isCheckingIn={false}
+        isChecked
+        showDivider={false}
+        onCheckin={onCheckin}
+        onUndo={onUndo}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Undo check-in for Alex Example" }),
+    );
+
+    expect(onUndo).toHaveBeenCalledWith(attendee);
+    expect(onCheckin).not.toHaveBeenCalled();
+  });
+
+  it("opens undo when a checked-in attendee row is tapped", () => {
+    const onCheckin = vi.fn();
+    const onUndo = vi.fn();
+    const attendee = {
+      id: "attendee-1",
+      name: "Alex Example",
+      email: "",
+      phone: "",
+    };
+
+    render(
+      <AttendeeCheckinItem
+        attendee={attendee}
+        isCheckingIn={false}
+        isChecked
+        showDivider={false}
+        onCheckin={onCheckin}
+        onUndo={onUndo}
+      />,
+    );
+
+    fireEvent.click(screen.getByText("Alex Example"));
+
+    expect(onUndo).toHaveBeenCalledWith(attendee);
+    expect(onCheckin).not.toHaveBeenCalled();
   });
 });

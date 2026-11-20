@@ -1,7 +1,6 @@
 import {
   Button,
   Box,
-  Chip,
   CircularProgress,
   DialogActions,
   FormControlLabel,
@@ -26,6 +25,7 @@ import MeetStatusEnum from "../../types/MeetStatusEnum";
 import AttendeeStatusEnum from "../../types/AttendeeStatusEnum";
 import { useGenerateMeetReport } from "../../hooks/useGenerateMeetReport";
 import { useUpdateMeetStatus } from "../../hooks/useUpdateMeetStatus";
+import { AttendeeReportStatus } from "./AttendeeReportStatus";
 
 type ReportsModalProps = {
   open: boolean;
@@ -145,25 +145,6 @@ export function ReportsModal({
     }
   };
 
-  const renderStatus = (status: string) => {
-    if (
-      status === AttendeeStatusEnum.NoShow ||
-      (meet?.checkinCompleted && status === AttendeeStatusEnum.Confirmed)
-    ) {
-      return <Chip label="No show" color="error" size="small" />;
-    }
-    if (status === AttendeeStatusEnum.Confirmed) {
-      return <Chip label="Confirmed" color="success" size="small" />;
-    }
-    if (
-      status === AttendeeStatusEnum.CheckedIn ||
-      status === AttendeeStatusEnum.Attended
-    ) {
-      return <Chip label="Attended" color="success" size="small" />;
-    }
-    return status;
-  };
-
   const modalStyles = {
     position: "absolute" as const,
     top: fullScreen ? 0 : "50%",
@@ -227,9 +208,14 @@ export function ReportsModal({
                     <TableRow key={attendee.id}>
                       {baseColumns.map((column) => (
                         <TableCell key={column.key}>
-                          {column.key === "status"
-                            ? renderStatus(attendee.status)
-                            : ((attendee as any)[column.key] ?? "")}
+                          {column.key === "status" ? (
+                            <AttendeeReportStatus
+                              status={attendee.status}
+                              checkinCompleted={Boolean(meet?.checkinCompleted)}
+                            />
+                          ) : (
+                            ((attendee as any)[column.key] ?? "")
+                          )}
                         </TableCell>
                       ))}
                     </TableRow>

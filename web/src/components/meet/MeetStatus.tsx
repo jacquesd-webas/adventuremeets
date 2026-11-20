@@ -5,11 +5,13 @@ import MeetStatusEnum from "../../types/MeetStatusEnum";
 type MeetStatusProps = {
   statusId?: number | null;
   fallbackLabel?: string;
+  fontSize?: string | number;
 };
 
 export function MeetStatus({
   statusId,
   fallbackLabel = "Scheduled",
+  fontSize,
 }: MeetStatusProps) {
   const theme = useTheme();
   const { getName } = useMeetStatusLookup();
@@ -72,6 +74,7 @@ export function MeetStatus({
       color={color}
       variant={isDark ? "outlined" : "filled"}
       sx={{
+        ...(fontSize !== undefined ? { fontSize } : {}),
         ...(isDark
           ? {
               color: chipColor,

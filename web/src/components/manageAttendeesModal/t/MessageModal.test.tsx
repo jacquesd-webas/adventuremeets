@@ -432,10 +432,119 @@ describe("MessageModal", () => {
     expect(
       screen.getByRole("checkbox", { name: "Invited" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: "Custom" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Custom" })).toBeEnabled();
     expect(
       screen.getByTestId("message-recipient-grid").querySelectorAll("input"),
     ).toHaveLength(6);
+  });
+
+  it("filters custom recipients by status and origin for preview and send", async () => {
+    previewPost.mockResolvedValue({ previews: [] });
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MessageModal
+          open
+          onClose={vi.fn()}
+          meet={{ id: "m1", name: "Meet" } as any}
+          attendees={[
+            {
+              id: "invited-confirmed",
+              status: AttendeeStatusEnum.Confirmed,
+              signupMethod: "I",
+            },
+            {
+              id: "signup-confirmed",
+              status: AttendeeStatusEnum.Confirmed,
+              signupMethod: "S",
+            },
+            {
+              id: "walkin-confirmed",
+              status: AttendeeStatusEnum.Confirmed,
+              signupMethod: "W",
+            },
+            {
+              id: "manual-confirmed",
+              status: AttendeeStatusEnum.Confirmed,
+              signupMethod: "M",
+            },
+            {
+              id: "signup-waitlisted",
+              status: AttendeeStatusEnum.Waitlisted,
+              signupMethod: "S",
+            },
+          ]}
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Custom" }));
+    expect(
+      screen.getByRole("dialog", { name: "Custom recipients" }),
+    ).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Status" }));
+    expect(screen.getByRole("option", { name: "No-show" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Cancelled" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("option", { name: "Confirmed" }));
+    fireEvent.keyDown(screen.getByRole("listbox", { name: "Status" }), {
+      key: "Escape",
+    });
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Origin" }));
+    expect(
+      screen.getByRole("option", { name: "Was invited" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Walk-in" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Manual signup" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("option", { name: "Signed up" }));
+    fireEvent.keyDown(screen.getByRole("listbox", { name: "Origin" }), {
+      key: "Escape",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+
+    expect(screen.getByText("1 matching attendee")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "Please arrive early" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    await waitFor(() => {
+      expect(previewPost).toHaveBeenCalledWith("/meets/m1/message/preview", {
+        messages: [
+          expect.objectContaining({ attendeeIds: ["signup-confirmed"] }),
+        ],
+      });
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("dialog", { name: "Message preview" }),
+      ).not.toBeInTheDocument();
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit custom filters" }),
+    );
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Origin" }));
+    fireEvent.click(screen.getByRole("option", { name: "Walk-in" }));
+    fireEvent.click(screen.getByRole("option", { name: "Manual signup" }));
+    fireEvent.keyDown(screen.getByRole("listbox", { name: "Origin" }), {
+      key: "Escape",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(screen.getByText("3 matching attendees")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(notifyAttendeeAsync).toHaveBeenCalledTimes(3));
+    expect(notifyAttendeeAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ attendeeIds: ["signup-confirmed"] }),
+    );
+    expect(notifyAttendeeAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ attendeeIds: ["walkin-confirmed"] }),
+    );
+    expect(notifyAttendeeAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ attendeeIds: ["manual-confirmed"] }),
+    );
   });
 
   it("disables the invited switch when there are no invited attendees", () => {

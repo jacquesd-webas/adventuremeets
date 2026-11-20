@@ -48,7 +48,11 @@ export function AttendeeCheckinItem({
       <ListItem
         disableGutters
         secondaryAction={null}
-        onClick={disabled ? undefined : () => onCheckin(attendee.id)}
+        onClick={
+          disabled
+            ? undefined
+            : () => (isChecked ? onUndo(attendee) : onCheckin(attendee.id))
+        }
         sx={{
           borderRadius: 1,
           px: 1,
@@ -112,6 +116,7 @@ export function AttendeeCheckinItem({
         {isChecked ? (
           <IconButton
             edge="end"
+            aria-label={`Undo check-in for ${attendee.name}`}
             disabled={disabled}
             onClick={(event) => {
               event.stopPropagation();

@@ -273,7 +273,7 @@ describe("MeetsService", () => {
     );
   });
 
-  it("includes whether each attendee has unread messages", async () => {
+  it("includes each attendee's signup method and unread message status", async () => {
     const attendeesBuilder = buildBuilder();
     attendeesBuilder.select.mockResolvedValue([
       {
@@ -289,6 +289,7 @@ describe("MeetsService", () => {
       {
         id: "attendee-2",
         meet_id: "meet-1",
+        signup_method: "I",
         has_unread_messages: false,
       },
     ]);
@@ -328,6 +329,7 @@ describe("MeetsService", () => {
         }),
         expect.objectContaining({
           id: "attendee-2",
+          signupMethod: "I",
           hasUnreadMessages: false,
           tags: [],
         }),

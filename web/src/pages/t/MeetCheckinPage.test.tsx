@@ -519,4 +519,42 @@ describe("MeetCheckinPage", () => {
       status: "confirmed",
     });
   });
+
+  it("shows the undo drawer on a phone", async () => {
+    setMobileMatchMedia(true);
+    mockAttendees = [
+      {
+        id: "attendee-1",
+        name: "Alex Example",
+        status: AttendeeStatusEnum.CheckedIn,
+      },
+    ];
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter
+        initialEntries={["/meet/meet-1/checkin"]}
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
+        <Routes>
+          <Route path="/meet/:id/checkin" element={<MeetCheckinPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "undo Alex Example" }));
+
+    const drawer = screen
+      .getByText("Undo check-in?")
+      .closest(".MuiDrawer-root");
+    expect(drawer).toBeVisible();
+    expect(screen.getByText("Undo check-in for Alex Example?")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Undo check-in" }));
+    expect(mockCheckinState.checkinAttendeesAsync).toHaveBeenCalledWith({
+      meetId: "meet-1",
+      attendeeIds: ["attendee-1"],
+      status: "confirmed",
+    });
+  });
 });
