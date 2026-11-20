@@ -19,6 +19,7 @@ export class ReportsRepository {
   }
 
   async findReport(options: ReportQueryDto): Promise<ReportResponse> {
+    if (options.type === "members") return this.findMembers(options);
     const client = this.db.getClient();
     const attendees = options.type === "attendees";
     const attendeeStatus = client.raw(
@@ -65,14 +66,20 @@ export class ReportsRepository {
         if (attendees)
           this.orWhereILike("a.name", pattern)
             .orWhereILike("a.email", pattern)
-            .orWhereILike("u.email", pattern);
+            .orWhereILike("u.email", pattern)
+            .orWhereILike("a.org1_value", pattern)
+            .orWhereILike("a.org2_value", pattern);
       });
     }
     const count = await query.clone().count({ total: "*" }).first();
     query.select("m.name as meetName", "m.start_time as startTime");
     if (attendees) {
       query
-        .select("a.id")
+        .select(
+          "a.id",
+          "a.org1_value as org1Value",
+          "a.org2_value as org2Value",
+        )
         .select({ status: attendeeStatus })
         .select(
           client.raw(
@@ -115,11 +122,237 @@ export class ReportsRepository {
           ),
         );
     }
-    const rows: ReportRow[] = await query
+    let rowsQuery = query
       .orderBy("m.start_time", "desc", "last")
-      .orderBy(attendees ? "a.id" : "m.id", "asc")
-      .limit(options.limit)
-      .offset((options.page - 1) * options.limit);
+      .orderBy(attendees ? "a.id" : "m.id", "asc");
+    if (options.limit)
+      rowsQuery = rowsQuery
+        .limit(options.limit)
+        .offset((options.page - 1) * options.limit);
+    const rows: ReportRow[] = await rowsQuery;
     return { rows, total: Number(count?.total || 0) };
+  }
+
+  private async findMembers(options: ReportQueryDto): Promise<ReportResponse> {
+    const client = this.db.getClient();
+    const grouped = this.participantGroups(options).as("members");
+    const count = await client.from(grouped).count({ total: "*" }).first();
+    let rowsQuery = client
+      .from(grouped)
+      .select(
+        "id",
+        "email",
+        "memberName",
+        "org1Value",
+        "org2Value",
+        "meetCount",
+      )
+      .orderBy("meetCount", "desc")
+      .orderBy("memberName", "asc");
+    if (options.limit)
+      rowsQuery = rowsQuery
+        .limit(options.limit)
+        .offset((options.page - 1) * options.limit);
+    const rows = await rowsQuery;
+    return { rows, total: Number(count?.total || 0) };
+  }
+
+  async findMemberMeets(
+    organizationId: string,
+    memberId: string,
+    startDate?: string,
+    endDate?: string,
+  ): Promise<ReportRow[]> {
+    const client = this.db.getClient();
+    return client
+      .from(
+        this.participantRows({ organizationId, startDate, endDate }).as("p"),
+      )
+      .where("p.id", memberId)
+      .whereNot("p.status", "invited")
+      .select("p.meetId as id")
+      .max({
+        meetName: "p.meetName",
+        startTime: "p.startTime",
+        status: "p.status",
+      })
+      .select(
+        client.raw(
+          `string_agg(distinct nullif(p."org1Value", ''), ', ') as "org1Value"`,
+        ),
+      )
+      .select(
+        client.raw(
+          `string_agg(distinct nullif(p."org2Value", ''), ', ') as "org2Value"`,
+        ),
+      )
+      .groupBy("p.meetId")
+      .orderBy("startTime", "desc");
+  }
+
+  async findMemberApplications(options: ReportQueryDto) {
+    const client = this.db.getClient();
+    const matchingIds = client
+      .from(this.participantGroups(options).as("members"))
+      .select("members.id");
+    return client
+      .from(this.participantRows(options).as("p"))
+      .whereIn("p.id", matchingIds)
+      .whereNot("p.status", "invited")
+      .select("p.id as memberId", "p.meetId")
+      .max({
+        memberName: "p.personName",
+        email: "p.email",
+        meetName: "p.meetName",
+        startTime: "p.startTime",
+        status: "p.status",
+      })
+      .select(
+        client.raw(
+          `string_agg(distinct nullif(p."org1Value", ''), ', ') as "org1Value"`,
+        ),
+      )
+      .select(
+        client.raw(
+          `string_agg(distinct nullif(p."org2Value", ''), ', ') as "org2Value"`,
+        ),
+      )
+      .groupBy("p.id", "p.meetId")
+      .orderBy("startTime", "desc");
+  }
+
+  private participantGroups(
+    options: Pick<
+      ReportQueryDto,
+      "organizationId" | "startDate" | "endDate" | "search"
+    >,
+  ) {
+    const client = this.db.getClient();
+    const people = client
+      .unionAll(
+        [
+          this.participantRows(options),
+          this.organizationMemberRows(options.organizationId),
+        ],
+        true,
+      )
+      .as("p");
+    const query = client
+      .from(people)
+      .select("p.id")
+      .max({ memberName: "p.personName", email: "p.email" })
+      .select(
+        client.raw(
+          `string_agg(distinct nullif(p."org1Value", ''), ', ') as "org1Value"`,
+        ),
+      )
+      .select(
+        client.raw(
+          `string_agg(distinct nullif(p."org2Value", ''), ', ') as "org2Value"`,
+        ),
+      )
+      .select(
+        client.raw(
+          'count(distinct p."meetId") filter (where p.status <> ?)::int as "meetCount"',
+          ["invited"],
+        ),
+      )
+      .groupBy("p.id");
+    if (options.search?.trim()) {
+      const pattern = `%${options.search.trim().replace(/[\\%_]/g, "\\$&")}%`;
+      query.havingRaw(
+        'bool_or(p."personName" ilike ? or p.email ilike ? or p.phone ilike ? or p."org1Value" ilike ? or p."org2Value" ilike ?)',
+        [pattern, pattern, pattern, pattern, pattern],
+      );
+    }
+    return query;
+  }
+
+  private participantRows(
+    options: Pick<ReportQueryDto, "organizationId" | "startDate" | "endDate">,
+  ) {
+    const client = this.db.getClient();
+    const personName =
+      "coalesce(nullif(btrim(a.name), ''), nullif(btrim(concat_ws(' ', u.first_name, u.last_name)), ''), 'Unknown attendee')";
+    const email =
+      "coalesce(nullif(btrim(a.email), ''), nullif(btrim(u.email), ''), '')";
+    const phone =
+      "coalesce(nullif(btrim(a.phone), ''), nullif(btrim(u.phone), ''), '')";
+    const identity = this.identitySql(
+      email,
+      phone,
+      personName,
+      "a.user_id",
+      "a.id",
+    );
+    const query = client("meet_attendees as a")
+      .join("meets as m", "m.id", "a.meet_id")
+      .leftJoin("users as u", "u.id", "a.user_id")
+      .where("m.organization_id", options.organizationId)
+      .select(
+        "m.id as meetId",
+        "m.name as meetName",
+        "m.start_time as startTime",
+        client.raw(
+          "case when m.checkin_completed and a.status = ? then ? else a.status end as status",
+          ["confirmed", "no-show"],
+        ),
+      )
+      .select(client.raw(`${identity} as id`))
+      .select(client.raw(`${personName} as "personName"`))
+      .select(client.raw(`${email} as email`))
+      .select(client.raw(`${phone} as phone`))
+      .select("a.org1_value as org1Value", "a.org2_value as org2Value");
+    if (options.startDate)
+      query.where("m.start_time", ">=", `${options.startDate}T00:00:00Z`);
+    if (options.endDate) {
+      const end = new Date(`${options.endDate}T00:00:00Z`);
+      end.setUTCDate(end.getUTCDate() + 1);
+      query.where("m.start_time", "<", end.toISOString());
+    }
+    return query;
+  }
+
+  private organizationMemberRows(organizationId: string) {
+    const client = this.db.getClient();
+    const personName =
+      "coalesce(nullif(btrim(concat_ws(' ', u.first_name, u.last_name)), ''), 'Unknown attendee')";
+    const email = "coalesce(nullif(btrim(u.email), ''), '')";
+    const phone = "coalesce(nullif(btrim(u.phone), ''), '')";
+    const identity = this.identitySql(email, phone, personName, "u.id", "u.id");
+    return client("user_organization_memberships as membership")
+      .join("users as u", "u.id", "membership.user_id")
+      .where("membership.organization_id", organizationId)
+      .where("membership.status", "active")
+      .select(
+        client.raw('null::uuid as "meetId"'),
+        client.raw('null::text as "meetName"'),
+        client.raw('null::timestamptz as "startTime"'),
+        client.raw("null::text as status"),
+        client.raw(`${identity} as id`),
+        client.raw(`${personName} as "personName"`),
+        client.raw(`${email} as email`),
+        client.raw(`${phone} as phone`),
+        client.raw('null::text as "org1Value"'),
+        client.raw('null::text as "org2Value"'),
+      );
+  }
+
+  private identitySql(
+    email: string,
+    phone: string,
+    name: string,
+    userId: string,
+    attendeeId: string,
+  ) {
+    // Name keeps people sharing a guardian's contact details separate.
+    return `md5(case when ${email} <> '' then 'email:' || lower(${email}) || ':name:' || lower(${name}) when ${phone} <> '' then 'phone:' || regexp_replace(${phone}, '[^0-9+]', '', 'g') || ':name:' || lower(${name}) when ${userId} is not null then 'user:' || ${userId}::text else 'attendee:' || ${attendeeId}::text end)`;
+  }
+
+  async findOrganizationFieldNames(organizationId: string) {
+    return this.db
+      .getClient()("organizations")
+      .where("id", organizationId)
+      .first("custom_field1_name", "custom_field2_name");
   }
 }

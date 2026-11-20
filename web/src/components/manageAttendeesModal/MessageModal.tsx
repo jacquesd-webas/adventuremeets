@@ -27,6 +27,11 @@ import AttendeeStatusEnum from "../../types/AttendeeStatusEnum";
 import { EmailTemplateVariablesHelp } from "../EmailTemplateVariablesHelp";
 import { MessagePreviewDialog } from "./MessagePreviewDialog";
 import { useMessagePreview } from "./useMessagePreview";
+import { CustomRecipientFilterDialog } from "./CustomRecipientFilterDialog";
+import {
+  matchesCustomRecipientFilters,
+  type CustomRecipientFilters,
+} from "./customRecipientFilters";
 
 type MessageModalProps = {
   open: boolean;
@@ -40,6 +45,7 @@ type MessageModalProps = {
     email?: string | null;
     phone?: string | null;
     respondedAt?: string | null;
+    signupMethod?: "I" | "S" | "W" | "M";
   }[];
   defaultSubject?: string;
   defaultBody?: string;
@@ -228,6 +234,9 @@ export function MessageModal({
   const [includeInvited, setIncludeInvited] = useState(false);
   const [includeWaitlisted, setIncludeWaitlisted] = useState(false);
   const [includeRejected, setIncludeRejected] = useState(false);
+  const [customFilters, setCustomFilters] =
+    useState<CustomRecipientFilters | null>(null);
+  const [customDialogOpen, setCustomDialogOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewLabels, setPreviewLabels] = useState<string[]>([]);
   const [sendProgress, setSendProgress] = useState<{
@@ -360,6 +369,11 @@ export function MessageModal({
     if (attendeeIds && attendeeIds.length) {
       return attendees.filter((att) => attendeeIds.includes(att.id));
     }
+    if (customFilters) {
+      return attendees.filter((attendee) =>
+        matchesCustomRecipientFilters(attendee, customFilters),
+      );
+    }
     return attendees.filter((att) => {
       const status = att.status as AttendeeStatusEnum;
       if (includeInvited && status === AttendeeStatusEnum.Invited) return true;
@@ -374,6 +388,7 @@ export function MessageModal({
   }, [
     attendees,
     attendeeIds,
+    customFilters,
     includeInvited,
     includeConfirmed,
     includeCheckedIn,
@@ -450,6 +465,8 @@ export function MessageModal({
     setIncludeInvited(false);
     setIncludeWaitlisted(false);
     setIncludeRejected(false);
+    setCustomFilters(null);
+    setCustomDialogOpen(false);
     setSendProgress(null);
   };
 
@@ -464,7 +481,11 @@ export function MessageModal({
       ? attendeeIds
       : selectedAttendees.map((attendee) => attendee.id);
     if (!recipientIds.length) {
-      setError("Select at least one recipient group to preview");
+      setError(
+        customFilters
+          ? "No attendees match the selected filters"
+          : "Select at least one recipient group to preview",
+      );
       return;
     }
 
@@ -546,27 +567,15 @@ export function MessageModal({
       setError("Subject, message and meet ID are required");
       return;
     }
-    const ids =
-      attendeeIds && attendeeIds.length
-        ? attendeeIds
-        : (attendees || [])
-            .filter((att) => {
-              const status = att.status as AttendeeStatusEnum;
-              if (includeInvited && status === AttendeeStatusEnum.Invited)
-                return true;
-              if (includeConfirmed && isConfirmedAttendeeStatus(status))
-                return true;
-              if (includeCheckedIn && isCheckedInAttendeeStatus(status))
-                return true;
-              if (includeWaitlisted && status === AttendeeStatusEnum.Waitlisted)
-                return true;
-              if (includeRejected && status === AttendeeStatusEnum.Rejected)
-                return true;
-              return false;
-            })
-            .map((att) => att.id);
+    const ids = attendeeIds?.length
+      ? attendeeIds
+      : selectedAttendees.map((attendee) => attendee.id);
     if ((!attendeeIds || attendeeIds.length === 0) && ids.length === 0) {
-      setError("Select at least one recipient group");
+      setError(
+        customFilters
+          ? "No attendees match the selected filters"
+          : "Select at least one recipient group",
+      );
       return;
     }
     if (
@@ -575,7 +584,8 @@ export function MessageModal({
       !includeConfirmed &&
       !includeCheckedIn &&
       !includeWaitlisted &&
-      !includeRejected
+      !includeRejected &&
+      !customFilters
     ) {
       setError("Select at least one recipient group");
       return;
@@ -755,6 +765,7 @@ export function MessageModal({
                   control={
                     <Switch
                       checked={autoResponse}
+                      disabled={Boolean(customFilters)}
                       onChange={(e) => {
                         const checked = e.target.checked;
                         setAutoResponse(checked);
@@ -821,9 +832,10 @@ export function MessageModal({
                         control={
                           <Switch
                             checked={includeConfirmed}
-                            onChange={(e) =>
-                              setIncludeConfirmed(e.target.checked)
-                            }
+                            onChange={(e) => {
+                              setIncludeConfirmed(e.target.checked);
+                              if (e.target.checked) setCustomFilters(null);
+                            }}
                           />
                         }
                         label="Confirmed"
@@ -832,9 +844,10 @@ export function MessageModal({
                         control={
                           <Switch
                             checked={includeCheckedIn}
-                            onChange={(e) =>
-                              setIncludeCheckedIn(e.target.checked)
-                            }
+                            onChange={(e) => {
+                              setIncludeCheckedIn(e.target.checked);
+                              if (e.target.checked) setCustomFilters(null);
+                            }}
                             disabled={!hasCheckedInAttendees}
                           />
                         }
@@ -844,9 +857,10 @@ export function MessageModal({
                         control={
                           <Switch
                             checked={includeWaitlisted}
-                            onChange={(e) =>
-                              setIncludeWaitlisted(e.target.checked)
-                            }
+                            onChange={(e) => {
+                              setIncludeWaitlisted(e.target.checked);
+                              if (e.target.checked) setCustomFilters(null);
+                            }}
                           />
                         }
                         label="Waitlisted"
@@ -855,9 +869,10 @@ export function MessageModal({
                         control={
                           <Switch
                             checked={includeRejected}
-                            onChange={(e) =>
-                              setIncludeRejected(e.target.checked)
-                            }
+                            onChange={(e) => {
+                              setIncludeRejected(e.target.checked);
+                              if (e.target.checked) setCustomFilters(null);
+                            }}
                           />
                         }
                         label="Rejected"
@@ -866,19 +881,47 @@ export function MessageModal({
                         control={
                           <Switch
                             checked={includeInvited}
-                            onChange={(e) =>
-                              setIncludeInvited(e.target.checked)
-                            }
+                            onChange={(e) => {
+                              setIncludeInvited(e.target.checked);
+                              if (e.target.checked) setCustomFilters(null);
+                            }}
                             disabled={!hasInvitedAttendees}
                           />
                         }
                         label="Invited"
                       />
                       <FormControlLabel
-                        control={<Switch disabled />}
+                        control={
+                          <Switch
+                            checked={Boolean(customFilters)}
+                            onChange={(event) => {
+                              if (event.target.checked)
+                                setCustomDialogOpen(true);
+                              else setCustomFilters(null);
+                            }}
+                          />
+                        }
                         label="Custom"
                       />
                     </Box>
+                    {customFilters ? (
+                      <Box
+                        sx={{ display: "flex", alignItems: "center", gap: 1 }}
+                      >
+                        <Button
+                          size="small"
+                          onClick={() => setCustomDialogOpen(true)}
+                        >
+                          Edit custom filters
+                        </Button>
+                        <Typography variant="body2" color="text.secondary">
+                          {selectedAttendees.length} matching{" "}
+                          {selectedAttendees.length === 1
+                            ? "attendee"
+                            : "attendees"}
+                        </Typography>
+                      </Box>
+                    ) : null}
                     <Box
                       ref={markAsNotifiedRef}
                       sx={{
@@ -1002,12 +1045,14 @@ export function MessageModal({
             disabled={
               isSending ||
               isLoading ||
+              (Boolean(customFilters) && selectedAttendees.length === 0) ||
               (!attendeeIds &&
                 !includeInvited &&
                 !includeConfirmed &&
                 !includeCheckedIn &&
                 !includeWaitlisted &&
-                !includeRejected)
+                !includeRejected &&
+                !customFilters)
             }
           >
             {isSending || isLoading ? "Sending..." : "Send"}
@@ -1022,6 +1067,27 @@ export function MessageModal({
         loading={previewMutation.isPending}
         error={previewMutation.error?.message}
       />
+      {customDialogOpen ? (
+        <CustomRecipientFilterDialog
+          initialFilters={customFilters}
+          onClose={() => setCustomDialogOpen(false)}
+          onApply={(filters) => {
+            setCustomFilters(filters);
+            setCustomDialogOpen(false);
+            setIncludeConfirmed(false);
+            setIncludeCheckedIn(false);
+            setIncludeInvited(false);
+            setIncludeWaitlisted(false);
+            setIncludeRejected(false);
+            if (autoResponse) {
+              setAutoResponse(false);
+              setSubject(manualSubject);
+              setBody(manualBody);
+              setMarkAsNotified(false);
+            }
+          }}
+        />
+      ) : null}
     </>
   );
 }

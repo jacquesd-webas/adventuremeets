@@ -1,4 +1,4 @@
-export type ReportType = "attendees" | "meets";
+export type ReportType = "attendees" | "meets" | "members" | "meet-details";
 
 export type ReportFilters = {
   organizationId: string;
@@ -21,6 +21,27 @@ export type ReportRow = {
   organizerName?: string;
   applied?: number;
   attended?: number;
+  memberName?: string;
+  meetCount?: number;
+  org1Value?: string;
+  org2Value?: string;
 };
 
-export type ReportResponse = { rows: ReportRow[]; total: number };
+export type ReportOrganizationFields = { org1?: string; org2?: string };
+
+export type ReportResponse = {
+  rows: ReportRow[];
+  total: number;
+  organizationFields?: ReportOrganizationFields;
+};
+
+export type MemberMeetsResponse = {
+  rows: ReportRow[];
+  organizationFields: ReportOrganizationFields;
+};
+
+export type MeetDetailResponse = {
+  meetName: string;
+  columns: { key: string; label: string }[];
+  rows: Record<string, string | number | boolean | null>[];
+};

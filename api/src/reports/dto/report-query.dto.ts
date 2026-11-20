@@ -1,12 +1,26 @@
 import { Type } from "class-transformer";
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from "class-validator";
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from "class-validator";
 
 export class ReportQueryDto {
   @IsUUID()
   organizationId!: string;
 
-  @IsIn(["attendees", "meets"])
-  type!: "attendees" | "meets";
+  @IsIn(["attendees", "meets", "members", "meet-details"])
+  type!: "attendees" | "meets" | "members" | "meet-details";
+
+  @IsOptional()
+  @IsUUID()
+  meetId?: string;
 
   @IsOptional()
   @IsString()
@@ -47,6 +61,27 @@ export type ReportRow = {
   organizerName?: string;
   applied?: number;
   attended?: number;
+  memberName?: string;
+  meetCount?: number;
+  org1Value?: string;
+  org2Value?: string;
 };
 
-export type ReportResponse = { rows: ReportRow[]; total: number };
+export type ReportOrganizationFields = { org1?: string; org2?: string };
+
+export type ReportResponse = {
+  rows: ReportRow[];
+  total: number;
+  organizationFields?: ReportOrganizationFields;
+};
+
+export type MemberMeetsResponse = {
+  rows: ReportRow[];
+  organizationFields: ReportOrganizationFields;
+};
+
+export type MeetDetailResponse = {
+  meetName: string;
+  columns: { key: string; label: string }[];
+  rows: Record<string, string | number | boolean | null>[];
+};

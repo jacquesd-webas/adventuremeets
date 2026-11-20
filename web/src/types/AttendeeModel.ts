@@ -6,6 +6,7 @@ export type Attendee = {
   meetId: string;
   userId?: string;
   status: AttendeeStatusEnum;
+  signupMethod?: "I" | "S" | "W" | "M";
   sequence: number;
   respondedAt: string;
   notifiedAt?: string;

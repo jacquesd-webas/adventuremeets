@@ -3425,6 +3425,7 @@ export class MeetsService {
       meetId: attendee.meet_id ?? undefined,
       userId: attendee.user_id ?? undefined,
       status: attendee.status ?? undefined,
+      signupMethod: attendee.signup_method ?? undefined,
       sequence: attendee.sequence ?? undefined,
       respondedAt: attendee.responded_at ?? undefined,
       name: attendee.name ?? undefined,

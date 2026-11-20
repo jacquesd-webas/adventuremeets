@@ -59,6 +59,8 @@ describe("ReportsRepository queries", () => {
       );
     }
     expect(queries[1].sql).toContain("limit ? offset ?");
+    expect(queries[1].sql).toContain('"a"."org1_value" as "org1Value"');
+    expect(queries[1].sql).toContain('"a"."org2_value" as "org2Value"');
     expect(queries[1].bindings.slice(-2)).toEqual([25, 25]);
   });
 
@@ -100,6 +102,75 @@ describe("ReportsRepository queries", () => {
     expect(queries[1].sql).toContain('as "status"');
     expect(queries[0].bindings).toEqual(
       expect.arrayContaining(["confirmed", "no-show"]),
+    );
+  });
+
+  it("counts distinct applied meets for attendees and includes active members", async () => {
+    await repository.findReport(
+      Object.assign(new ReportQueryDto(), {
+        organizationId: "org-a",
+        type: "members",
+        search: "Alice",
+        startDate: "2026-09-01",
+        endDate: "2026-09-15",
+      }),
+    );
+    expect(queries).toHaveLength(2);
+    expect(queries[1].sql).toContain('"org1Value", "org2Value", "meetCount"');
+    for (const query of queries) {
+      expect(query.sql).toContain('"m"."organization_id" = ?');
+      expect(query.sql).toContain("meet_attendees");
+      expect(query.sql).toContain("user_organization_memberships");
+      expect(query.sql).toContain('count(distinct p."meetId")');
+      expect(query.sql).toContain('string_agg(distinct nullif(p."org1Value"');
+      expect(query.sql).toContain('string_agg(distinct nullif(p."org2Value"');
+      expect(query.sql).toContain("where p.status <> ?");
+      expect(query.sql).toContain('"m"."start_time" >= ?');
+      expect(query.sql).toContain('"m"."start_time" < ?');
+      expect(query.bindings).toEqual(
+        expect.arrayContaining([
+          "org-a",
+          "active",
+          "invited",
+          "%Alice%",
+          "2026-09-01T00:00:00Z",
+          "2026-09-16T00:00:00.000Z",
+        ]),
+      );
+    }
+  });
+
+  it("scopes member export details to the same organisation", async () => {
+    await repository.findMemberApplications(
+      Object.assign(new ReportQueryDto(), {
+        organizationId: "org-a",
+        type: "members",
+        search: "Alice",
+      }),
+    );
+    expect(queries).toHaveLength(1);
+    expect(queries[0].sql).toContain("meet_attendees");
+    expect(queries[0].sql).toContain("user_organization_memberships");
+    expect(queries[0].sql).toContain('"m"."organization_id" = ?');
+    expect(queries[0].sql).toContain(
+      'string_agg(distinct nullif(p."org1Value"',
+    );
+    expect(queries[0].bindings).toEqual(
+      expect.arrayContaining(["org-a", "active", "%Alice%"]),
+    );
+  });
+
+  it("finds applications and statuses for an unlinked attendee identity", async () => {
+    await repository.findMemberMeets("org-a", "a".repeat(32));
+    expect(queries).toHaveLength(1);
+    expect(queries[0].sql).toContain('"p"."id" = ?');
+    expect(queries[0].sql).not.toContain("user_organization_memberships");
+    expect(queries[0].sql).toContain('as "status"');
+    expect(queries[0].sql).toContain(
+      'string_agg(distinct nullif(p."org2Value"',
+    );
+    expect(queries[0].bindings).toEqual(
+      expect.arrayContaining(["org-a", "a".repeat(32), "invited"]),
     );
   });
 });
