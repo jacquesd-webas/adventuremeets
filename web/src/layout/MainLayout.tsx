@@ -96,9 +96,6 @@ function MainLayout() {
   const [organizationOpen, setOrganizationOpen] = useState(false);
   const { mode, setMode } = useThemeMode();
 
-  const isAdmin = Boolean(
-    user?.organizations && Object.values(user.organizations).includes("admin"),
-  );
   const isCurrentOrgAdmin = currentOrganizationRole === "admin";
   const pendingInvites = useMemo(() => user?.pendingInvites ?? [], [user]);
   const desktopNavItems = navItems;
@@ -380,7 +377,7 @@ function MainLayout() {
                   {item.label}
                 </Box>
               ))}
-              {isAdmin && (
+              {isCurrentOrgAdmin && (
                 <Box
                   component="button"
                   onClick={(event) => setAdminAnchorEl(event.currentTarget)}
@@ -419,7 +416,7 @@ function MainLayout() {
             ) : (
               <Box sx={{ width: 52, height: 36, ml: 2 }} />
             )}
-            {isAdmin && (
+            {isCurrentOrgAdmin && (
               <Menu
                 anchorEl={adminAnchorEl}
                 open={Boolean(adminAnchorEl)}

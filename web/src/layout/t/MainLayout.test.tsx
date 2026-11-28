@@ -140,6 +140,18 @@ describe("MainLayout", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("hides Admin when the selected organisation has a member role", () => {
+    setMatchMedia(false);
+    renderLayout({
+      userOrganizations: { "org-1": "member", "org-2": "admin" },
+      currentOrganizationRole: "member",
+    });
+
+    expect(
+      screen.queryByRole("button", { name: "Admin" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("does not show the organisation menu item for non-admin users on mobile", () => {
     setMatchMedia(true);
     renderLayout({
