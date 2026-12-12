@@ -12,6 +12,7 @@ import {
   List,
   ListItemButton,
   ListItemText,
+  MenuItem,
   Paper,
   Stack,
   Switch,
@@ -31,6 +32,7 @@ import {
   parseSelectQuestionOptions,
 } from "../createMeetModal/selectQuestionOptions";
 import { EmailTemplateVariablesHelp } from "../EmailTemplateVariablesHelp";
+import { useAuth } from "../../context/authContext";
 
 type CreateOrEditTemplateModalProps = {
   open: boolean;
@@ -56,11 +58,16 @@ export function CreateOrEditTemplateModal({
   templateId,
   onClose,
 }: CreateOrEditTemplateModalProps) {
+  const { user } = useAuth();
+  const isAdmin = user?.organizations?.[organizationId] === "admin";
   const { createTemplateAsync, isLoading } = useCreateTemplate();
   const { updateTemplateAsync, isLoading: isUpdating } = useUpdateTemplate();
   const { data: existingTemplate, isLoading: isLoadingTemplate } =
     useFetchOrganizationTemplate(organizationId, templateId || undefined);
   const [name, setName] = useState("");
+  const [ownerScope, setOwnerScope] = useState<"organization" | "personal">(
+    "organization",
+  );
   const [description, setDescription] = useState("");
   const [indemnityText, setIndemnityText] = useState("");
   const [approvedResponse, setApprovedResponse] = useState("");
@@ -95,6 +102,7 @@ export function CreateOrEditTemplateModal({
       setQuestions([]);
       setSection("basic");
     } else if (!templateId) {
+      setOwnerScope(isAdmin ? "organization" : "personal");
       setName("");
       setDescription("");
       setIndemnityText("");
@@ -105,7 +113,7 @@ export function CreateOrEditTemplateModal({
       setSection("basic");
     }
     setError(null);
-  }, [open, templateId, existingTemplate]);
+  }, [open, templateId, existingTemplate, isAdmin]);
 
   const addField = (type: TemplateQuestionField["type"]) => {
     const newField: TemplateQuestionField = {
@@ -200,6 +208,7 @@ export function CreateOrEditTemplateModal({
       } else {
         await createTemplateAsync({
           organizationId,
+          ownerScope,
           ...payload,
         });
       }
@@ -279,6 +288,22 @@ export function CreateOrEditTemplateModal({
                     fullWidth
                     required
                   />
+                  {!templateId && isAdmin && (
+                    <TextField
+                      select
+                      label="Owner"
+                      value={ownerScope}
+                      onChange={(event) =>
+                        setOwnerScope(
+                          event.target.value as "organization" | "personal",
+                        )
+                      }
+                      fullWidth
+                    >
+                      <MenuItem value="organization">Organisation</MenuItem>
+                      <MenuItem value="personal">Me</MenuItem>
+                    </TextField>
+                  )}
                   <TextField
                     label="Description"
                     value={description}

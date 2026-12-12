@@ -55,6 +55,29 @@ describe("OrganizationsController", () => {
     pendingInvites: [],
   };
 
+  const organizerUser: UserProfile = {
+    id: "organizer-1",
+    email: "organizer@example.com",
+    organizations: { "org-1": "organizer" },
+    pendingInvites: [],
+  };
+  const otherOrganizer: UserProfile = {
+    ...organizerUser,
+    id: "organizer-2",
+  };
+
+  const mockTemplateRoles = () => {
+    (authService.hasRole as jest.Mock).mockImplementation(
+      (user: UserProfile, orgId: string, role: string) => {
+        const actualRole = user.organizations?.[orgId];
+        if (role === "admin") return actualRole === "admin";
+        if (role === "organizer")
+          return actualRole === "organizer" || actualRole === "admin";
+        return Boolean(actualRole);
+      },
+    );
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
     controller = new OrganizationsController(
@@ -82,19 +105,17 @@ describe("OrganizationsController", () => {
     [
       "createTemplate",
       () =>
-        controller.createTemplate(
-          "org-1",
-          { name: "Template", metaDefinitionIds: [] } as any,
-        ),
+        controller.createTemplate("org-1", {
+          name: "Template",
+          metaDefinitionIds: [],
+        } as any),
     ],
     [
       "updateTemplate",
       () =>
-        controller.updateTemplate(
-          "org-1",
-          "template-1",
-          { name: "Updated Template" } as any,
-        ),
+        controller.updateTemplate("org-1", "template-1", {
+          name: "Updated Template",
+        } as any),
     ],
     [
       "deleteTemplate",
@@ -104,19 +125,19 @@ describe("OrganizationsController", () => {
     [
       "uploadLogo",
       () =>
-        controller.uploadLogo(
-          "org-1",
-          { mimetype: "image/png", buffer: Buffer.from("logo") } as any,
-        ),
+        controller.uploadLogo("org-1", {
+          mimetype: "image/png",
+          buffer: Buffer.from("logo"),
+        } as any),
     ],
     ["listInvites", () => controller.listInvites("org-1")],
     [
       "invite",
       () =>
-        controller.invite(
-          "org-1",
-          { email: "member@example.com", roleId: 4 } as any,
-        ),
+        controller.invite("org-1", {
+          email: "member@example.com",
+          roleId: 4,
+        } as any),
     ],
   ])("rejects unauthenticated %s access", async (_name, action) => {
     await expect(action()).rejects.toBeInstanceOf(UnauthorizedException);
@@ -412,6 +433,10 @@ describe("OrganizationsController", () => {
     ).resolves.toEqual({
       templates: [{ id: "template-1", name: "Default" }],
     });
+    expect(organizationsService.findTemplates).toHaveBeenCalledWith(
+      "org-1",
+      memberUser.id,
+    );
   });
 
   it("gets a single template for organizers", async () => {
@@ -428,6 +453,11 @@ describe("OrganizationsController", () => {
     ).resolves.toEqual({
       template: { id: "template-1", name: "Default" },
     });
+    expect(organizationsService.findTemplateById).toHaveBeenCalledWith(
+      "org-1",
+      "template-1",
+      memberUser.id,
+    );
   });
 
   it("rejects single template fetch for non-organizers", async () => {
@@ -460,6 +490,60 @@ describe("OrganizationsController", () => {
       action: "created",
       target: "organization template New Template",
     });
+    expect(organizationsService.createTemplate).toHaveBeenCalledWith(
+      "org-1",
+      null,
+      expect.objectContaining({ name: "New Template" }),
+    );
+  });
+
+  it("lets admins create personal templates", async () => {
+    (authService.hasRole as jest.Mock).mockReturnValue(true);
+    (organizationsService.createTemplate as jest.Mock).mockResolvedValue({
+      id: "template-1",
+      name: "Alice's template",
+    });
+
+    await controller.createTemplate(
+      "org-1",
+      { name: "Alice's template", ownerScope: "personal" },
+      adminUser,
+    );
+    expect(organizationsService.createTemplate).toHaveBeenCalledWith(
+      "org-1",
+      adminUser.id,
+      expect.anything(),
+    );
+  });
+
+  it("allows organisers to create owned templates and rejects members", async () => {
+    mockTemplateRoles();
+    (organizationsService.createTemplate as jest.Mock).mockResolvedValue({
+      id: "template-1",
+      name: "Route",
+      ownerId: organizerUser.id,
+    });
+
+    await controller.createTemplate(
+      "org-1",
+      { name: "Route" } as any,
+      organizerUser,
+    );
+    expect(organizationsService.createTemplate).toHaveBeenCalledWith(
+      "org-1",
+      organizerUser.id,
+      expect.objectContaining({ name: "Route" }),
+    );
+    await expect(
+      controller.createTemplate(
+        "org-1",
+        { name: "Shared", ownerScope: "organization" },
+        organizerUser,
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      controller.createTemplate("org-1", { name: "Route" } as any, memberUser),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it("updates templates for admins", async () => {
@@ -493,6 +577,68 @@ describe("OrganizationsController", () => {
       deleted: true,
     });
   });
+
+  it.each(["update", "delete"] as const)(
+    "allows the owner and admins to %s a template, but locks out other organisers and members",
+    async (action) => {
+      mockTemplateRoles();
+      (organizationsService.findTemplateById as jest.Mock).mockResolvedValue({
+        id: "template-1",
+        ownerId: organizerUser.id,
+      });
+      (organizationsService.updateTemplate as jest.Mock).mockResolvedValue({
+        id: "template-1",
+        name: "Updated",
+      });
+      (organizationsService.deleteTemplate as jest.Mock).mockResolvedValue({
+        deleted: true,
+      });
+      const perform = (user: UserProfile) =>
+        action === "update"
+          ? controller.updateTemplate(
+              "org-1",
+              "template-1",
+              { name: "Updated" } as any,
+              user,
+            )
+          : controller.deleteTemplate("org-1", "template-1", user);
+
+      await expect(perform(organizerUser)).resolves.toBeDefined();
+      await expect(perform(adminUser)).resolves.toBeDefined();
+      await expect(perform(otherOrganizer)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      await expect(perform(memberUser)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    },
+  );
+
+  it.each(["update", "delete"] as const)(
+    "reserves ownerless existing templates for admins on %s",
+    async (action) => {
+      mockTemplateRoles();
+      (organizationsService.findTemplateById as jest.Mock).mockResolvedValue({
+        id: "template-1",
+        ownerId: null,
+      });
+      (organizationsService.updateTemplate as jest.Mock).mockResolvedValue({
+        id: "template-1",
+      });
+      (organizationsService.deleteTemplate as jest.Mock).mockResolvedValue({
+        deleted: true,
+      });
+      const perform = (user: UserProfile) =>
+        action === "update"
+          ? controller.updateTemplate("org-1", "template-1", {} as any, user)
+          : controller.deleteTemplate("org-1", "template-1", user);
+
+      await expect(perform(organizerUser)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      await expect(perform(adminUser)).resolves.toBeDefined();
+    },
+  );
 
   it("updates organizations for admins", async () => {
     (authService.hasRole as jest.Mock).mockReturnValue(true);

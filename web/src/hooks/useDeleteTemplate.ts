@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useApi } from "./useApi";
+import { templateQueryKeys } from "./templateQueryKeys";
 
 type DeleteTemplatePayload = {
   organizationId: string;
@@ -12,11 +13,19 @@ export function useDeleteTemplate() {
 
   const mutation = useMutation<unknown, Error, DeleteTemplatePayload>({
     mutationFn: async ({ organizationId, templateId }) => {
-      return api.del(`/organizations/${organizationId}/templates/${templateId}`);
+      return api.del(
+        `/organizations/${organizationId}/templates/${templateId}`,
+      );
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["organization-templates", variables.organizationId],
+        queryKey: templateQueryKeys.list(variables.organizationId),
+      });
+      queryClient.removeQueries({
+        queryKey: templateQueryKeys.detail(
+          variables.organizationId,
+          variables.templateId,
+        ),
       });
     },
   });

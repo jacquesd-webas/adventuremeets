@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { vi } from "vitest";
 import { UploadMeetDialog } from "../UploadMeetDialog";
@@ -8,9 +14,33 @@ const postForm = vi.fn();
 const patch = vi.fn();
 const inspect = vi.fn();
 const mapWorkbook = vi.fn();
+let currentRole = "admin";
+
+vi.mock("../../../context/authContext", () => ({
+  useAuth: () => ({
+    user: {
+      id: "organizer-1",
+      firstName: "Alex",
+      lastName: "Walker",
+      email: "alex@example.com",
+      organizations: { "org-1": currentRole },
+    },
+  }),
+}));
 
 vi.mock("../../../hooks/useApi", () => ({
   useApi: () => ({ post, postForm, patch }),
+}));
+vi.mock("../../../hooks/useFetchOrganization", () => ({
+  useFetchOrganization: () => ({
+    data: {
+      name: "Trail Club",
+      customField1Name: "Club",
+      customField2Name: "Group",
+    },
+    isLoading: false,
+    error: null,
+  }),
 }));
 vi.mock("notistack", () => ({
   useSnackbar: () => ({ enqueueSnackbar: vi.fn() }),
@@ -41,6 +71,7 @@ function renderDialog(onClose = vi.fn()) {
 
 describe("UploadMeetDialog", () => {
   beforeEach(() => {
+    currentRole = "admin";
     post.mockReset();
     postForm.mockReset();
     patch.mockReset();
@@ -73,6 +104,44 @@ describe("UploadMeetDialog", () => {
     post.mockResolvedValue({ id: "meet-1" });
     postForm.mockResolvedValue({ created: 1, conflicts: [] });
     patch.mockResolvedValue({ statusId: 7 });
+  });
+
+  it("downloads a report guide named for the organisation", async () => {
+    const createObjectURL = window.URL.createObjectURL;
+    const revokeObjectURL = window.URL.revokeObjectURL;
+    const createUrl = vi.fn(() => "blob:report-template");
+    const revokeUrl = vi.fn();
+    window.URL.createObjectURL = createUrl;
+    window.URL.revokeObjectURL = revokeUrl;
+    let downloadedName = "";
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(function () {
+        downloadedName = this.download;
+      });
+
+    try {
+      renderDialog();
+      const organiserField = screen
+        .getByRole("combobox", { name: "Organiser" })
+        .closest(".MuiFormControl-root")!;
+      expect(
+        screen.queryByText(/anonymous account "nobody" will be used/),
+      ).not.toBeInTheDocument();
+      fireEvent.click(
+        within(organiserField).getByRole("link", { name: "this template" }),
+      );
+
+      await waitFor(() =>
+        expect(downloadedName).toBe("trail-club-meet-report-template.xlsx"),
+      );
+      expect(createUrl).toHaveBeenCalledWith(expect.any(File));
+      expect(revokeUrl).toHaveBeenCalledWith("blob:report-template");
+    } finally {
+      click.mockRestore();
+      window.URL.createObjectURL = createObjectURL;
+      window.URL.revokeObjectURL = revokeObjectURL;
+    }
   });
 
   it("prefills the report heading, creates one draft meet, then uploads attendees", async () => {
@@ -126,6 +195,38 @@ describe("UploadMeetDialog", () => {
       await screen.findByRole("combobox", { name: "Organiser" }),
     );
     fireEvent.click(await screen.findByRole("option", { name: "Nobody" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Create and import" }),
+    );
+
+    await waitFor(() => expect(post).toHaveBeenCalled());
+    expect(post.mock.calls[0][1]).toMatchObject({ reportOrganizerEmail: "" });
+  });
+
+  it("uploads an organiser's report under their own account", async () => {
+    currentRole = "organizer";
+    renderDialog();
+    const input = screen
+      .getByRole("button", { name: "Choose file" })
+      .querySelector("input")!;
+    fireEvent.change(input, {
+      target: { files: [new File(["sheet"], "report.xlsx")] },
+    });
+    await screen.findByDisplayValue("Forest Walk");
+    fireEvent.click(screen.getByRole("button", { name: "Use columns" }));
+
+    expect(
+      screen.queryByRole("combobox", { name: "Organiser" }),
+    ).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", { name: "this template" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Download template" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("You will be the organiser of this meet."),
+    ).not.toBeInTheDocument();
     fireEvent.click(
       await screen.findByRole("button", { name: "Create and import" }),
     );

@@ -118,6 +118,7 @@ describe("MeetsController", () => {
     canOrganizationShareMeets: jest.fn(),
     findLogoUrlById: jest.fn(),
     findById: jest.fn(),
+    findCustomFieldNames: jest.fn(),
   } as unknown as OrganizationsService;
 
   const auditLogService = {
@@ -204,6 +205,10 @@ describe("MeetsController", () => {
       name: "Adventure Club",
       customField1Name: undefined,
       customField2Name: undefined,
+    });
+    (organizationService.findCustomFieldNames as jest.Mock).mockResolvedValue({
+      customField1Name: null,
+      customField2Name: null,
     });
   });
 
@@ -488,11 +493,34 @@ describe("MeetsController", () => {
     );
   });
 
-  it("restricts report imports to organisation admins", async () => {
+  it("makes an organiser the owner of their imported meet", async () => {
     (authService.getUserOrganizationIds as jest.Mock).mockReturnValue([
       "org-1",
     ]);
     setRoles({ organizer: true });
+    (meetsService.create as jest.Mock).mockResolvedValue({
+      id: "meet-1",
+      name: "Forest Walk",
+    });
+
+    await controller.create(
+      {
+        name: "Forest Walk",
+        organizationId: "org-1",
+        reportOrganizerEmail: "another@example.com",
+        organizerId: "someone-else",
+      } as any,
+      user,
+    );
+    expect(meetsService.resolveReportOrganizerId).not.toHaveBeenCalled();
+    expect(meetsService.create).toHaveBeenCalledWith(
+      expect.objectContaining({ organizerId: user.id }),
+      { skipOrganizerAttendee: true },
+    );
+  });
+
+  it("does not allow members to import meet reports", async () => {
+    setRoles({ member: true });
 
     await expect(
       controller.create(
@@ -501,10 +529,10 @@ describe("MeetsController", () => {
           organizationId: "org-1",
           reportOrganizerEmail: "",
         } as any,
-        user,
+        memberUser,
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(meetsService.resolveReportOrganizerId).not.toHaveBeenCalled();
+    expect(meetsService.create).not.toHaveBeenCalled();
   });
 
   it("clones a meet and writes an audit log", async () => {
@@ -1648,6 +1676,44 @@ describe("MeetsController", () => {
         rowNumber: 2,
         metaValues: undefined,
       },
+    ]);
+  });
+
+  it("maps organisation fields from the uploaded report", async () => {
+    workbookState.uploadRows = [
+      ["Name", "Email", "Club", "Group"],
+      ["Alex", "alex@example.com", "Trail Crew", "Team Red"],
+    ];
+    (organizationService.findCustomFieldNames as jest.Mock).mockResolvedValue({
+      customField1Name: "Club",
+      customField2Name: "Group",
+    });
+    const metaDefinitionsBuilder = {
+      where: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      select: jest.fn().mockResolvedValue([]),
+    };
+    (db.getClient as jest.Mock).mockReturnValue((table: string) => {
+      if (table === "meet_meta_definitions") return metaDefinitionsBuilder;
+      throw new Error(`Unexpected table: ${table}`);
+    });
+    (meetsService.findOne as jest.Mock).mockResolvedValue(meet);
+    (meetsService.addInvitedAttendees as jest.Mock).mockResolvedValue({
+      created: 1,
+    });
+    setRoles({ organizer: true });
+
+    await controller.uploadAttendees(
+      "meet-1",
+      { buffer: Buffer.from("xlsx") },
+      user,
+    );
+
+    expect(meetsService.addInvitedAttendees).toHaveBeenCalledWith("meet-1", [
+      expect.objectContaining({
+        org1Value: "Trail Crew",
+        org2Value: "Team Red",
+      }),
     ]);
   });
 

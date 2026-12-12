@@ -6,6 +6,7 @@ import { UserProfile } from "../users/dto/user-profile.dto";
 
 describe("AuthController", () => {
   let controller: AuthController;
+  const originalMaintenanceMsg = process.env.MAINTENANCE_MSG;
 
   const authService = {
     login: jest.fn(),
@@ -32,7 +33,16 @@ describe("AuthController", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    delete process.env.MAINTENANCE_MSG;
     controller = new AuthController(authService, usersService);
+  });
+
+  afterAll(() => {
+    if (originalMaintenanceMsg === undefined) {
+      delete process.env.MAINTENANCE_MSG;
+    } else {
+      process.env.MAINTENANCE_MSG = originalMaintenanceMsg;
+    }
   });
 
   it("delegates register to auth service", async () => {
@@ -97,9 +107,9 @@ describe("AuthController", () => {
   it("returns whether a registration email already exists", async () => {
     (usersService.findByEmail as jest.Mock).mockResolvedValue({ id: "user-1" });
 
-    await expect(
-      controller.registerCheck("jane@example.com"),
-    ).resolves.toEqual({ exists: true });
+    await expect(controller.registerCheck("jane@example.com")).resolves.toEqual(
+      { exists: true },
+    );
   });
 
   it("requires an organizationId for registerOrganizationCheck", async () => {
@@ -152,10 +162,7 @@ describe("AuthController", () => {
     ).resolves.toEqual({
       ok: true,
     });
-    expect(authService.verifyEmailCode).toHaveBeenCalledWith(
-      user.id,
-      "123456",
-    );
+    expect(authService.verifyEmailCode).toHaveBeenCalledWith(user.id, "123456");
   });
 
   it("returns the authenticated user profile from auth/me", async () => {
@@ -180,6 +187,20 @@ describe("AuthController", () => {
       lastName: "Doe",
       organizations: { "org-1": "admin", "org-2": "member" },
       pendingInvites: [{ id: "invite-1" }],
+    });
+  });
+
+  it("includes a configured maintenance message in auth/me", async () => {
+    process.env.MAINTENANCE_MSG = "  Maintenance starts at 8 PM.  ";
+    (usersService.findById as jest.Mock).mockResolvedValue({
+      id: "user-1",
+      email: "jane@example.com",
+    });
+    (usersService.findOrganizationRoles as jest.Mock).mockResolvedValue([]);
+    (usersService.listPendingInvitesByEmail as jest.Mock).mockResolvedValue([]);
+
+    await expect(controller.me(user)).resolves.toMatchObject({
+      maintenanceMsg: "Maintenance starts at 8 PM.",
     });
   });
 

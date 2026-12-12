@@ -10,6 +10,7 @@ const buildBuilder = () => {
   builder.leftJoin = jest.fn().mockReturnValue(builder);
   builder.join = jest.fn().mockReturnValue(builder);
   builder.where = jest.fn().mockReturnValue(builder);
+  builder.whereNull = jest.fn().mockReturnValue(builder);
   builder.andWhere = jest.fn().mockReturnValue(builder);
   builder.whereRaw = jest.fn().mockReturnValue(builder);
   builder.modify = jest
@@ -54,6 +55,76 @@ describe("OrganizationsService", () => {
   beforeEach(() => {
     (minioService.upload as jest.Mock).mockReset();
     (minioService.remove as jest.Mock).mockReset();
+  });
+
+  it("reads the organisation's named report fields", async () => {
+    const organizationsBuilder = buildBuilder();
+    organizationsBuilder.first.mockResolvedValue({
+      custom_field1_name: "Club",
+      custom_field2_name: "Group",
+    });
+    const db = {
+      getClient: () => () => organizationsBuilder,
+    } as unknown as DatabaseService;
+    const service = new OrganizationsService(db, emailService, minioService);
+
+    await expect(service.findCustomFieldNames("org-1")).resolves.toEqual({
+      customField1Name: "Club",
+      customField2Name: "Group",
+    });
+    expect(organizationsBuilder.first).toHaveBeenCalledWith(
+      "custom_field1_name",
+      "custom_field2_name",
+    );
+  });
+
+  it("stores and returns the creator as template owner", async () => {
+    const templatesBuilder = buildBuilder();
+    templatesBuilder.returning.mockResolvedValue([
+      {
+        id: "template-1",
+        organization_id: "org-1",
+        owner_id: "organizer-1",
+        name: "Route",
+      },
+    ]);
+    const trx = createTransaction({ templates: templatesBuilder });
+    const client: any = () => templatesBuilder;
+    client.transaction = jest.fn().mockResolvedValue(trx);
+    const db = { getClient: () => client } as unknown as DatabaseService;
+    const service = new OrganizationsService(db, emailService, minioService);
+
+    await expect(
+      service.createTemplate("org-1", "organizer-1", { name: "Route" }),
+    ).resolves.toEqual(expect.objectContaining({ ownerId: "organizer-1" }));
+    expect(templatesBuilder.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ owner_id: "organizer-1" }),
+    );
+    expect(trx.commit).toHaveBeenCalled();
+  });
+
+  it("filters organizer template lists and detail reads to shared or owned templates", async () => {
+    const templatesBuilder = buildBuilder();
+    templatesBuilder.first.mockResolvedValue(null);
+    const db = {
+      getClient: () => () => templatesBuilder,
+    } as unknown as DatabaseService;
+    const service = new OrganizationsService(db, emailService, minioService);
+
+    await service.findTemplates("org-1", "bob-1");
+    expect(templatesBuilder.whereRaw).toHaveBeenCalledWith(
+      "(owner_id IS NULL OR owner_id = ?)",
+      ["bob-1"],
+    );
+
+    templatesBuilder.whereRaw.mockClear();
+    await expect(
+      service.findTemplateById("org-1", "alice-template", "bob-1"),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(templatesBuilder.whereRaw).toHaveBeenCalledWith(
+      "(owner_id IS NULL OR owner_id = ?)",
+      ["bob-1"],
+    );
   });
 
   it("returns whether the organization allows members to view all meets", async () => {

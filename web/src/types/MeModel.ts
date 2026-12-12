@@ -6,6 +6,7 @@ export type Me = {
   lastName?: string;
   phone?: string;
   avatarUrl?: string;
+  maintenanceMsg?: string;
   organizations?: Record<string, string>;
   idp_profile?: {
     name?: string;

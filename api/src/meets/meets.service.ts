@@ -35,6 +35,8 @@ type InvitedAttendeeUploadInput = {
   name: string;
   email: string;
   phone: string;
+  org1Value?: string;
+  org2Value?: string;
   status?: string;
   rowNumber?: number;
   metaValues?: Array<{ definitionId: string; value: string }>;
@@ -1946,6 +1948,12 @@ export class MeetsService {
               name: attendee.name,
               email: attendee.email,
               phone: attendee.phone,
+              ...(attendee.org1Value !== undefined
+                ? { org1Value: attendee.org1Value }
+                : {}),
+              ...(attendee.org2Value !== undefined
+                ? { org2Value: attendee.org2Value }
+                : {}),
               status: attendee.status,
               rowNumber: attendee.rowNumber,
               metaValues: attendee.metaValues,
@@ -1962,6 +1970,8 @@ export class MeetsService {
             user_id: null,
             name: attendee.name,
             phone: attendee.phone,
+            org1_value: attendee.org1Value ?? null,
+            org2_value: attendee.org2Value ?? null,
             email: attendee.email,
             status: attendee.status ?? "invited",
             signup_method:
@@ -2034,6 +2044,12 @@ export class MeetsService {
             .update({
               name: resolution.attendee.name,
               phone: resolution.attendee.phone,
+              ...(resolution.attendee.org1Value !== undefined
+                ? { org1_value: resolution.attendee.org1Value }
+                : {}),
+              ...(resolution.attendee.org2Value !== undefined
+                ? { org2_value: resolution.attendee.org2Value }
+                : {}),
               email: resolution.attendee.email,
               is_minor: false,
               guardian_name: null,
@@ -2087,6 +2103,8 @@ export class MeetsService {
             user_id: null,
             name: resolution.attendee.name,
             phone: resolution.attendee.phone,
+            org1_value: resolution.attendee.org1Value ?? null,
+            org2_value: resolution.attendee.org2Value ?? null,
             email: resolution.attendee.email,
             status: resolution.attendee.status ?? "invited",
             signup_method:

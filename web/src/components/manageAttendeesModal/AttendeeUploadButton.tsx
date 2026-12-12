@@ -34,6 +34,8 @@ export type AttendeeUploadConflict = {
     name: string;
     email: string;
     phone: string;
+    org1Value?: string;
+    org2Value?: string;
     status?: string;
     rowNumber?: number;
     metaValues?: Array<{ definitionId: string; value: string }>;

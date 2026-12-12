@@ -1,6 +1,7 @@
 export type Template = {
   id: string;
   organizationId: string;
+  ownerId: string | null;
   name: string;
   description?: string;
   indemnity?: string;

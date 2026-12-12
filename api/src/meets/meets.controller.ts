@@ -426,18 +426,16 @@ export class MeetsController {
     }
 
     const isReportImport = dto.reportOrganizerEmail !== undefined;
-    if (
-      isReportImport &&
-      !this.authService.hasRole(user, dto.organizationId, "admin")
-    ) {
-      throw new ForbiddenException("Only an admin can import a meet report");
+    const isAdmin = this.authService.hasRole(user, dto.organizationId, "admin");
+    let organizerId = dto.organizerId || user.id;
+    if (isReportImport) {
+      organizerId = isAdmin
+        ? await this.meetsService.resolveReportOrganizerId(
+            dto.organizationId,
+            dto.reportOrganizerEmail ?? "",
+          )
+        : user.id;
     }
-    const organizerId = isReportImport
-      ? await this.meetsService.resolveReportOrganizerId(
-          dto.organizationId,
-          dto.reportOrganizerEmail ?? "",
-        )
-      : dto.organizerId || user.id;
 
     const created = await this.meetsService.create(
       {
@@ -1360,6 +1358,15 @@ export class MeetsController {
     const emailCol = headerMap.get("email");
     const phoneCol = headerMap.get("phone");
     const statusCol = headerMap.get("status");
+    const organization = meet.organizationId
+      ? await this.organizationService.findCustomFieldNames(meet.organizationId)
+      : null;
+    const org1Col = organization?.customField1Name
+      ? headerMap.get(normalizeColumnKey(organization.customField1Name))
+      : undefined;
+    const org2Col = organization?.customField2Name
+      ? headerMap.get(normalizeColumnKey(organization.customField2Name))
+      : undefined;
     if (!nameCol || !emailCol) {
       throw new BadRequestException("Sheet must include columns: name, email");
     }
@@ -1422,6 +1429,8 @@ export class MeetsController {
       name: string;
       email: string;
       phone: string;
+      org1Value?: string;
+      org2Value?: string;
       status?: string;
       rowNumber: number;
       metaValues?: Array<{ definitionId: string; value: string }>;
@@ -1438,6 +1447,8 @@ export class MeetsController {
         : "";
       const email = getCellText(row, emailCol);
       const phone = getCellText(row, phoneCol);
+      const org1Value = getCellText(row, org1Col);
+      const org2Value = getCellText(row, org2Col);
       const status = getCellText(row, statusCol).toLowerCase();
       if (!name && !email && !phone) return;
       if (!name || !email) {
@@ -1474,6 +1485,8 @@ export class MeetsController {
         name,
         email,
         phone,
+        ...(org1Value ? { org1Value } : {}),
+        ...(org2Value ? { org2Value } : {}),
         status: status || undefined,
         rowNumber,
         metaValues: metaValues.length ? metaValues : undefined,

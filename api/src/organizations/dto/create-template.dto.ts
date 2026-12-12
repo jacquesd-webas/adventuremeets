@@ -8,6 +8,7 @@ import {
   MaxLength,
   ValidateNested,
   IsBoolean,
+  IsIn,
 } from "class-validator";
 
 export class TemplateMetaDefinitionInputDto {
@@ -44,6 +45,11 @@ export class TemplateMetaDefinitionInputDto {
 }
 
 export class CreateTemplateDto {
+  @ApiPropertyOptional({ enum: ["organization", "personal"] })
+  @IsOptional()
+  @IsIn(["organization", "personal"])
+  ownerScope?: "organization" | "personal";
+
   @ApiProperty()
   @IsString()
   @IsNotEmpty()

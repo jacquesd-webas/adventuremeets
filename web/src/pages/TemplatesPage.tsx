@@ -16,9 +16,12 @@ import { CreateOrEditTemplateModal } from "../components/templates/CreateOrEditT
 import { AdminActionsMenu } from "../components/actions/AdminActionsMenu";
 import { useDeleteTemplate } from "../hooks/useDeleteTemplate";
 import ConfirmActionDialog from "../components/ConfirmActionDialog";
+import { useAuth } from "../context/authContext";
 
 function TemplatesPage() {
   const { id } = useParams();
+  const { user } = useAuth();
+  const organizationRole = id ? user?.organizations?.[id] : undefined;
   const {
     data: templates,
     isLoading,
@@ -40,6 +43,16 @@ function TemplatesPage() {
 
   const columns: GridColDef[] = [
     { field: "name", headerName: "Name", flex: 1, minWidth: 180 },
+    {
+      field: "ownerId",
+      headerName: "Owner",
+      width: 160,
+      valueFormatter: (params) => {
+        if (!params.value) return "Organisation";
+        if (params.value === user?.id) return "You";
+        return "Another organiser";
+      },
+    },
     { field: "description", headerName: "Description", flex: 2, minWidth: 240 },
     {
       field: "createdAt",
@@ -65,16 +78,22 @@ function TemplatesPage() {
       width: 64,
       align: "right",
       headerAlign: "right",
-      renderCell: (params) => (
-        <AdminActionsMenu
-          onEdit={() => handleEditTemplate(params.row.id as string)}
-          onDelete={async () => {
-            if (!id) return;
-            setDeleteTargetId(params.row.id as string);
-            setDeleteTargetName(params.row.name || "this template");
-          }}
-        />
-      ),
+      renderCell: (params) => {
+        const canManage =
+          organizationRole === "admin" ||
+          (organizationRole === "organizer" && params.row.ownerId === user?.id);
+        if (!canManage) return null;
+        return (
+          <AdminActionsMenu
+            onEdit={() => handleEditTemplate(params.row.id as string)}
+            onDelete={() => {
+              if (!id) return;
+              setDeleteTargetId(params.row.id as string);
+              setDeleteTargetName(params.row.name || "this template");
+            }}
+          />
+        );
+      },
     },
   ];
 
@@ -100,16 +119,18 @@ function TemplatesPage() {
             Templates available for this organisation.
           </Typography>
         </Box>
-        <Button
-          variant="contained"
-          onClick={() => {
-            setSelectedTemplateId(null);
-            setCreateOpen(true);
-          }}
-          disabled={!id}
-        >
-          Create template
-        </Button>
+        {(organizationRole === "organizer" || organizationRole === "admin") && (
+          <Button
+            variant="contained"
+            onClick={() => {
+              setSelectedTemplateId(null);
+              setCreateOpen(true);
+            }}
+            disabled={!id}
+          >
+            Create template
+          </Button>
+        )}
       </Box>
       <Paper sx={{ height: 520 }}>
         {isLoading ? (
@@ -135,6 +156,11 @@ function TemplatesPage() {
             disableRowSelectionOnClick
             onCellClick={(params: GridCellParams) => {
               if (params.field === "actions") return;
+              if (
+                organizationRole !== "admin" &&
+                params.row.ownerId !== user?.id
+              )
+                return;
               handleEditTemplate(params.row.id as string);
             }}
             initialState={{

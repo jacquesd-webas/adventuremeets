@@ -202,6 +202,20 @@ export class OrganizationsService {
     return this.toMinimalOrganizationDto(org);
   }
 
+  async findCustomFieldNames(id: string) {
+    const organization = await this.database
+      .getClient()("organizations")
+      .where({ id })
+      .first("custom_field1_name", "custom_field2_name");
+    if (!organization) {
+      throw new NotFoundException("Organization not found");
+    }
+    return {
+      customField1Name: organization.custom_field1_name as string | null,
+      customField2Name: organization.custom_field2_name as string | null,
+    };
+  }
+
   async findAllByIds(ids: string[]) {
     const rows = await this.database
       .getClient()("organizations as o")
@@ -516,16 +530,19 @@ export class OrganizationsService {
     }
   }
 
-  async findTemplates(orgId: string) {
-    const rows = await this.database
+  async findTemplates(orgId: string, viewerId?: string) {
+    const query = this.database
       .getClient()("templates")
       .where({ organization_id: orgId })
-      .whereNull("deleted_at")
-      .orderBy("name", "asc")
-      .select("*");
+      .whereNull("deleted_at");
+    if (viewerId) {
+      query.whereRaw("(owner_id IS NULL OR owner_id = ?)", [viewerId]);
+    }
+    const rows = await query.orderBy("name", "asc").select("*");
     return rows.map((row) => ({
       id: row.id,
       organizationId: row.organization_id ?? row.organizationId,
+      ownerId: row.owner_id ?? null,
       name: row.name,
       description: row.description ?? undefined,
       indemnity: row.indemnity ?? undefined,
@@ -538,19 +555,24 @@ export class OrganizationsService {
     }));
   }
 
-  async listMetaDefinitions(orgId: string) {
-    const rows = await this.database
+  async listMetaDefinitions(orgId: string, viewerId?: string | null) {
+    const query = this.database
       .getClient()("organization_meta_definitions as md")
       .join("templates as t", "t.id", "md.template_id")
       .where("t.organization_id", orgId)
-      .whereNull("t.deleted_at")
-      .select(
-        "md.field_key",
-        "md.label",
-        "md.field_type",
-        "md.required",
-        "md.config",
-      );
+      .whereNull("t.deleted_at");
+    if (viewerId === null) {
+      query.whereNull("t.owner_id");
+    } else if (viewerId) {
+      query.whereRaw("(t.owner_id IS NULL OR t.owner_id = ?)", [viewerId]);
+    }
+    const rows = await query.select(
+      "md.field_key",
+      "md.label",
+      "md.field_type",
+      "md.required",
+      "md.config",
+    );
     const unique = new Map<
       string,
       {
@@ -575,12 +597,15 @@ export class OrganizationsService {
     return Array.from(unique.values());
   }
 
-  async findTemplateById(orgId: string, templateId: string) {
-    const template = await this.database
+  async findTemplateById(orgId: string, templateId: string, viewerId?: string) {
+    const query = this.database
       .getClient()("templates")
       .where({ id: templateId, organization_id: orgId })
-      .whereNull("deleted_at")
-      .first();
+      .whereNull("deleted_at");
+    if (viewerId) {
+      query.whereRaw("(owner_id IS NULL OR owner_id = ?)", [viewerId]);
+    }
+    const template = await query.first();
     if (!template) {
       throw new NotFoundException("Template not found");
     }
@@ -591,6 +616,7 @@ export class OrganizationsService {
     return {
       id: template.id,
       organizationId: template.organization_id ?? template.organizationId,
+      ownerId: template.owner_id ?? null,
       name: template.name,
       description: template.description ?? undefined,
       indemnity: template.indemnity ?? undefined,
@@ -614,6 +640,7 @@ export class OrganizationsService {
 
   async createTemplate(
     orgId: string,
+    ownerId: string | null,
     payload: {
       name: string;
       description?: string;
@@ -637,6 +664,7 @@ export class OrganizationsService {
       const created = await trx("templates")
         .insert({
           organization_id: orgId,
+          owner_id: ownerId,
           name: payload.name,
           description: payload.description ?? null,
           indemnity: payload.indemnity ?? null,
@@ -661,6 +689,7 @@ export class OrganizationsService {
       return {
         id: row.id,
         organizationId: row.organization_id ?? row.organizationId,
+        ownerId: row.owner_id ?? null,
         name: row.name,
         description: row.description ?? undefined,
         indemnity: row.indemnity ?? undefined,
