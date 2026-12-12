@@ -95,7 +95,7 @@ describe("ConfirmClosedStatusDialog", () => {
 
   it.each([
     ["Attendee cancelled", AttendeeStatusEnum.Cancelled],
-    ["Organizer rejected", AttendeeStatusEnum.Rejected],
+    ["Organiser rejected", AttendeeStatusEnum.Rejected],
     ["Late cancellation / No show", AttendeeStatusEnum.NoShow],
   ])(
     "maps %s to %s for an already notified placement",
