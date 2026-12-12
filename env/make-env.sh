@@ -5,6 +5,7 @@ set -eu
 # Args: environment name (e.g., development, production) and optional output paths
 
 ENV_DIR="$(cd "$(dirname "$0")" && pwd)"
+. "$ENV_DIR/list-entry.sh"
 
 if [ "$#" -gt 0 ]; then
   ENVIRONMENT="$1"
@@ -86,26 +87,23 @@ warn_mismatch() {
 append_list() {
   file="$1"
   while IFS= read -r raw || [ -n "$raw" ]; do
-    line="${raw%%#*}"
-    line="$(echo "$line" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
-    [ -z "$line" ] && continue
+    parse_env_list_entry "$raw"
+    [ -z "$LIST_ENTRY_NAME" ] && continue
 
-    target="$line"
-    source="$line"
-
-    case "$line" in
-      *=*)
-        target="${line%%=*}"
-        source="${line#*=}"
-        ;;
-    esac
-
-    value="$(eval "printf '%s' \"\${$source-}\"")"
+    target="$LIST_ENTRY_NAME"
+    value="$(eval "printf '%s' \"\${$target-}\"")"
+    if [ "$LIST_ENTRY_REQUIREMENT" = "optional" ]; then
+      is_set="$(eval "printf '%s' \"\${$target+x}\"")"
+      if [ "$is_set" = x ] || [ "$IS_CI" = "true" ]; then
+        printf '%s=%s\n' "$target" "$value"
+      fi
+      continue
+    fi
     if [ -z "$value" ]; then
       if [ -z "$IS_CI" ] || [ "$IS_CI" != "true" ]; then
        printf '#%s=%s\n' "$target" "$value"
       else
-        echo "Warning: Variable '$source' not set while in CI pipeline; skipping." >&2
+        echo "Warning: Variable '$target' not set while in CI pipeline; skipping." >&2
         printf '#%s=%s\n' "$target" "$value"
       fi
     else
