@@ -66,7 +66,11 @@ describe("OrganizationsService", () => {
     const db = {
       getClient: () => () => organizationsBuilder,
     } as unknown as DatabaseService;
-    const service = new OrganizationsService(db, emailService, minioService);
+    const service = new OrganizationsService(
+      db,
+      emailService,
+      objectStorageService,
+    );
 
     await expect(service.findCustomFieldNames("org-1")).resolves.toEqual({
       customField1Name: "Club",
@@ -92,7 +96,11 @@ describe("OrganizationsService", () => {
     const client: any = () => templatesBuilder;
     client.transaction = jest.fn().mockResolvedValue(trx);
     const db = { getClient: () => client } as unknown as DatabaseService;
-    const service = new OrganizationsService(db, emailService, minioService);
+    const service = new OrganizationsService(
+      db,
+      emailService,
+      objectStorageService,
+    );
 
     await expect(
       service.createTemplate("org-1", "organizer-1", { name: "Route" }),
@@ -109,7 +117,11 @@ describe("OrganizationsService", () => {
     const db = {
       getClient: () => () => templatesBuilder,
     } as unknown as DatabaseService;
-    const service = new OrganizationsService(db, emailService, minioService);
+    const service = new OrganizationsService(
+      db,
+      emailService,
+      objectStorageService,
+    );
 
     await service.findTemplates("org-1", "bob-1");
     expect(templatesBuilder.whereRaw).toHaveBeenCalledWith(
