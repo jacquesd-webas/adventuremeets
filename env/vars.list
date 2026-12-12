@@ -1,12 +1,13 @@
 # Non-secret environment variables that should be appended to the generated .env file.
 # Can be set either via CI/CD in GitHub or in local env/ files.
+# Use NAME=optional for values that may be empty; bare NAME defaults to required.
 
-CI_REGISTRY_HOST
-CI_REGISTRY_USER
-MAIL_DOMAIN
-MAIL_SMTP_HELO
-MAIL_DEFAULT_FROM
-DB_HOST
-S3_ENDPOINT
-S3_REGION
-MAINTENANCE_MSG
+CI_REGISTRY_HOST=required
+CI_REGISTRY_USER=required
+MAIL_DOMAIN=required
+MAIL_SMTP_HELO=optional
+MAIL_DEFAULT_FROM=required
+DB_HOST=required
+S3_ENDPOINT=required
+S3_REGION=required
+MAINTENANCE_MSG=optional
