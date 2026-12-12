@@ -27,6 +27,8 @@ import { ForgotPasswordDto } from "./dto/forgot-password.dto";
 import { ResetPasswordDto } from "./dto/reset-password.dto";
 import { VerifyEmailDto } from "./dto/verify-email.dto";
 
+type MeResponse = UserProfile & { maintenanceMsg?: string };
+
 @ApiTags("Auth")
 @Controller("auth")
 export class AuthController {
@@ -160,7 +162,7 @@ export class AuthController {
 
   @ApiBearerAuth()
   @Get("me")
-  async me(@User() user: UserProfile): Promise<UserProfile> {
+  async me(@User() user: UserProfile): Promise<MeResponse> {
     if (!user) {
       throw new UnauthorizedException("Unauthorized");
     }
@@ -184,10 +186,12 @@ export class AuthController {
       },
       {},
     );
+    const maintenanceMsg = process.env.MAINTENANCE_MSG?.trim();
     return {
       ...fullUser,
       organizations,
       pendingInvites,
-    } as UserProfile;
+      ...(maintenanceMsg ? { maintenanceMsg } : {}),
+    } as MeResponse;
   }
 }

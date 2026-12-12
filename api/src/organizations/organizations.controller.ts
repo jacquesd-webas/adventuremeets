@@ -231,7 +231,10 @@ export class OrganizationsController {
         "You are not an organizer for this organization",
       );
     }
-    const templates = await this.organizationsService.findTemplates(id);
+    const templates = await this.organizationsService.findTemplates(
+      id,
+      this.authService.hasRole(user, id, "admin") ? undefined : user.id,
+    );
     return { templates };
   }
 
@@ -246,8 +249,15 @@ export class OrganizationsController {
       throw new ForbiddenException("You are not a member of this organization");
     }
 
-    const metaDefinitions =
-      await this.organizationsService.listMetaDefinitions(id);
+    const viewerId = this.authService.hasRole(user, id, "admin")
+      ? undefined
+      : this.authService.hasRole(user, id, "organizer")
+        ? user.id
+        : null;
+    const metaDefinitions = await this.organizationsService.listMetaDefinitions(
+      id,
+      viewerId,
+    );
     return { metaDefinitions };
   }
 
@@ -268,6 +278,7 @@ export class OrganizationsController {
     const template = await this.organizationsService.findTemplateById(
       id,
       templateId,
+      this.authService.hasRole(user, id, "admin") ? undefined : user.id,
     );
     return { template };
   }
@@ -280,13 +291,24 @@ export class OrganizationsController {
   ) {
     if (!user) throw new UnauthorizedException();
 
-    if (!this.authService.hasRole(user, id, "admin")) {
+    if (!this.authService.hasRole(user, id, "organizer")) {
       throw new ForbiddenException(
-        "You are not an administrator for this organization",
+        "You are not an organizer for this organization",
       );
     }
 
-    const template = await this.organizationsService.createTemplate(id, body);
+    const isAdmin = this.authService.hasRole(user, id, "admin");
+    if (body.ownerScope === "organization" && !isAdmin) {
+      throw new ForbiddenException(
+        "Only administrators can create organization templates",
+      );
+    }
+
+    const template = await this.organizationsService.createTemplate(
+      id,
+      isAdmin && body.ownerScope !== "personal" ? null : user.id,
+      body,
+    );
     await this.auditLogService.addRecord({
       orgId: id,
       userId: user.id,
@@ -305,11 +327,7 @@ export class OrganizationsController {
   ) {
     if (!user) throw new UnauthorizedException();
 
-    if (!this.authService.hasRole(user, id, "admin")) {
-      throw new ForbiddenException(
-        "You are not an administrator for this organization",
-      );
-    }
+    await this.assertCanModifyTemplate(user, id, templateId);
 
     const template = await this.organizationsService.updateTemplate(
       id,
@@ -333,11 +351,7 @@ export class OrganizationsController {
   ) {
     if (!user) throw new UnauthorizedException();
 
-    if (!this.authService.hasRole(user, id, "admin")) {
-      throw new ForbiddenException(
-        "You are not an administrator for this organization",
-      );
-    }
+    await this.assertCanModifyTemplate(user, id, templateId);
     const result = await this.organizationsService.deleteTemplate(
       id,
       templateId,
@@ -349,6 +363,31 @@ export class OrganizationsController {
       target: "organization template",
     });
     return result;
+  }
+
+  private async assertCanModifyTemplate(
+    user: UserProfile,
+    organizationId: string,
+    templateId: string,
+  ) {
+    if (!this.authService.hasRole(user, organizationId, "organizer")) {
+      throw new ForbiddenException(
+        "You are not an organizer for this organization",
+      );
+    }
+
+    const template = await this.organizationsService.findTemplateById(
+      organizationId,
+      templateId,
+    );
+    if (
+      !this.authService.hasRole(user, organizationId, "admin") &&
+      template.ownerId !== user.id
+    ) {
+      throw new ForbiddenException(
+        "You cannot modify another organizer's template",
+      );
+    }
   }
 
   @Patch(":id")

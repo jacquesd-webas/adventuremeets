@@ -70,7 +70,7 @@ export class CreateMeetDto {
 
   @ApiPropertyOptional({
     description:
-      "Attendee email selected as organiser when importing a meet report",
+      "Attendee email selected by an admin as organiser when importing a meet report; organiser uploads use the signed-in user",
   })
   @IsOptional()
   @IsString()

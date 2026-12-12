@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useApi } from "./useApi";
 import { Template } from "../types/TemplateModel";
+import { templateQueryKeys } from "./templateQueryKeys";
 
 type CreateTemplatePayload = {
   organizationId: string;
+  ownerScope?: "organization" | "personal";
   name: string;
   description?: string;
   approvedResponse?: string;
@@ -27,6 +29,7 @@ export function useCreateTemplate() {
   const mutation = useMutation<Template, Error, CreateTemplatePayload>({
     mutationFn: async ({
       organizationId,
+      ownerScope,
       name,
       description,
       approvedResponse,
@@ -39,19 +42,20 @@ export function useCreateTemplate() {
         `/organizations/${organizationId}/templates`,
         {
           name,
+          ownerScope,
           description,
           approvedResponse,
           rejectResponse,
           waitlistResponse,
           indemnity,
           metaDefinitions,
-        }
+        },
       );
       return res.template;
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["organization-templates", variables.organizationId],
+        queryKey: templateQueryKeys.list(variables.organizationId),
       });
     },
   });

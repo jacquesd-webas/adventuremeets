@@ -28,6 +28,16 @@ export class ResolveInvitedAttendeeUploadConflictAttendeeDto {
 
   @ApiProperty({ required: false })
   @IsOptional()
+  @IsString()
+  org1Value?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  org2Value?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
   @IsIn([
     "invited",
     "pending",

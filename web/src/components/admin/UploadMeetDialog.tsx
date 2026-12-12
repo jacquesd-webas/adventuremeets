@@ -7,6 +7,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Link,
   MenuItem,
   Stack,
   TextField,
@@ -16,6 +17,8 @@ import UploadFileIcon from "@mui/icons-material/UploadFile";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSnackbar } from "notistack";
 import { useApi } from "../../hooks/useApi";
+import { useAuth } from "../../context/authContext";
+import { useFetchOrganization } from "../../hooks/useFetchOrganization";
 import { useUpdateMeetStatus } from "../../hooks/useUpdateMeetStatus";
 import MeetStatusEnum from "../../types/MeetStatusEnum";
 import { AttendeeUploadMappingDialog } from "../manageAttendeesModal/AttendeeUploadMappingDialog";
@@ -34,6 +37,7 @@ import {
 } from "../manageAttendeesModal/attendeeUploadWorkbook";
 import {
   createMeetReportAttendeeWorkbook,
+  createMeetReportTemplateWorkbook,
   listMeetReportAttendees,
   readMeetReportHeadings,
   readMeetReportRows,
@@ -47,6 +51,10 @@ type Props = {
 
 export function UploadMeetDialog({ open, organizationId, onClose }: Props) {
   const api = useApi();
+  const { user } = useAuth();
+  const isAdmin = user?.organizations?.[organizationId] === "admin";
+  const { data: organization, error: organizationError } =
+    useFetchOrganization(organizationId);
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const { updateStatusAsync, isLoading: isCompleting } = useUpdateMeetStatus();
@@ -95,7 +103,7 @@ export function UploadMeetDialog({ open, organizationId, onClose }: Props) {
       return api.post<{ id: string }>("/meets", {
         name: name.trim(),
         organizationId,
-        reportOrganizerEmail: selectedOrganiserEmail,
+        reportOrganizerEmail: isAdmin ? selectedOrganiserEmail : "",
         statusId: MeetStatusEnum.Draft,
         startTime: start.toISOString(),
         endTime: end.toISOString(),
@@ -192,6 +200,30 @@ export function UploadMeetDialog({ open, organizationId, onClose }: Props) {
     onClose();
   }
 
+  async function downloadTemplate() {
+    if (!organization || !user) return;
+    try {
+      const organizerName =
+        [user.firstName, user.lastName].filter(Boolean).join(" ") ||
+        user.idp_profile?.name ||
+        user.email.split("@")[0];
+      const template = await createMeetReportTemplateWorkbook(organization, {
+        name: organizerName,
+        email: user.email,
+      });
+      const url = window.URL.createObjectURL(template);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = template.name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError("Could not prepare the report template.");
+    }
+  }
+
   async function selectFile(nextFile?: File) {
     if (!nextFile) return;
     setInspecting(true);
@@ -283,6 +315,26 @@ export function UploadMeetDialog({ open, organizationId, onClose }: Props) {
   const hasRequiredColumns = requiredAttendeeColumnRoles.every((role) =>
     assignments.includes(role),
   );
+  const templateGuide = (
+    <>
+      Please download{" "}
+      {organization && user ? (
+        <Link
+          href="#"
+          onClick={(event) => {
+            event.preventDefault();
+            void downloadTemplate();
+          }}
+        >
+          this template
+        </Link>
+      ) : (
+        "this template"
+      )}{" "}
+      as a guide to formatting your report upload. The Notes include valid
+      Status examples; blank Status values are marked checked-in.
+    </>
+  );
 
   return (
     <>
@@ -317,25 +369,37 @@ export function UploadMeetDialog({ open, organizationId, onClose }: Props) {
               disabled={Boolean(createdMeetId)}
               InputLabelProps={{ shrink: true }}
             />
-            <TextField
-              select
-              label="Organiser"
-              value={selectedOrganiserEmail}
-              onChange={(event) => setOrganiserSelection(event.target.value)}
-              fullWidth
-              disabled={Boolean(createdMeetId) || !attendees.length}
-              helperText='If the selected attendee has no active organisation account, an anonymous account "nobody" will be used.'
-            >
-              <MenuItem value="">Nobody</MenuItem>
-              {attendees.map((attendee) => (
-                <MenuItem
-                  key={attendee.email.toLowerCase()}
-                  value={attendee.email}
-                >
-                  {attendee.name} ({attendee.email})
-                </MenuItem>
-              ))}
-            </TextField>
+            {!isAdmin && (
+              <Typography variant="body2" color="text.secondary">
+                {templateGuide}
+              </Typography>
+            )}
+            {isAdmin ? (
+              <TextField
+                select
+                label="Organiser"
+                value={selectedOrganiserEmail}
+                onChange={(event) => setOrganiserSelection(event.target.value)}
+                fullWidth
+                disabled={Boolean(createdMeetId) || !attendees.length}
+                helperText={templateGuide}
+              >
+                <MenuItem value="">Nobody</MenuItem>
+                {attendees.map((attendee) => (
+                  <MenuItem
+                    key={attendee.email.toLowerCase()}
+                    value={attendee.email}
+                  >
+                    {attendee.name} ({attendee.email})
+                  </MenuItem>
+                ))}
+              </TextField>
+            ) : null}
+            {organizationError && (
+              <Alert severity="error">
+                Could not load this organisation's report fields.
+              </Alert>
+            )}
             <Box
               onDragOver={(event) => event.preventDefault()}
               onDrop={(event) => {

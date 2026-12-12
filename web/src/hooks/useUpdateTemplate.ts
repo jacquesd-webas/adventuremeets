@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useApi } from "./useApi";
 import { Template, TemplateMetaDefinition } from "../types/TemplateModel";
+import { templateQueryKeys } from "./templateQueryKeys";
 
 type UpdateTemplatePayload = {
   organizationId: string;
@@ -40,20 +41,19 @@ export function useUpdateTemplate() {
           waitlistResponse,
           indemnity,
           metaDefinitions,
-        }
+        },
       );
       return res.template;
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ["organization-templates", variables.organizationId],
+        queryKey: templateQueryKeys.list(variables.organizationId),
       });
       queryClient.invalidateQueries({
-        queryKey: [
-          "organization-template",
+        queryKey: templateQueryKeys.detail(
           variables.organizationId,
           variables.templateId,
-        ],
+        ),
       });
     },
   });

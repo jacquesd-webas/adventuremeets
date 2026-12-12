@@ -48,6 +48,7 @@ import { useFetchOrganization } from "../hooks/useFetchOrganization";
 import { ChooseOrganizationModal } from "../components/auth/ChooseOrganizationModal";
 import { OrganizationSwitcherButton } from "./OrganizationSwitcherButton";
 import { PendingInvitePromptModal } from "../components/auth/PendingInvitePromptModal";
+import { MaintenanceBanner } from "./MaintenanceBanner";
 import {
   getAllowedThemeModes,
   getOrganizationBackground,
@@ -72,6 +73,7 @@ function MainLayout() {
   const [orgModalOpen, setOrgModalOpen] = useState(false);
   const [uploadMeetOpen, setUploadMeetOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [mobileAdminOpen, setMobileAdminOpen] = useState(false);
   const [mobileHeaderAction, setMobileHeaderAction] =
     useState<ReactNode | null>(null);
   const [baseMode, setBaseMode] = useState<"light" | "dark">(() => {
@@ -96,10 +98,8 @@ function MainLayout() {
   const [organizationOpen, setOrganizationOpen] = useState(false);
   const { mode, setMode } = useThemeMode();
 
-  const isAdmin = Boolean(
-    user?.organizations && Object.values(user.organizations).includes("admin"),
-  );
   const isCurrentOrgAdmin = currentOrganizationRole === "admin";
+  const isCurrentOrgOrganizer = currentOrganizationRole === "organizer";
   const pendingInvites = useMemo(() => user?.pendingInvites ?? [], [user]);
   const desktopNavItems = navItems;
   const mobileNavItems = navItems.filter((item) => item.path !== "/plan");
@@ -134,6 +134,7 @@ function MainLayout() {
   const handleMobileNavigate = (path: string) => {
     nav(path);
     setMobileNavOpen(false);
+    setMobileAdminOpen(false);
   };
   const handleAdminNavigate = (path: string) => {
     nav(path);
@@ -153,6 +154,7 @@ function MainLayout() {
     setUploadMeetOpen(true);
     handleAdminClose();
     setMobileNavOpen(false);
+    setMobileAdminOpen(false);
   };
 
   const handleProfile = () => {
@@ -380,7 +382,7 @@ function MainLayout() {
                   {item.label}
                 </Box>
               ))}
-              {isAdmin && (
+              {(isCurrentOrgAdmin || isCurrentOrgOrganizer) && (
                 <Box
                   component="button"
                   onClick={(event) => setAdminAnchorEl(event.currentTarget)}
@@ -419,39 +421,45 @@ function MainLayout() {
             ) : (
               <Box sx={{ width: 52, height: 36, ml: 2 }} />
             )}
-            {isAdmin && (
+            {(isCurrentOrgAdmin || isCurrentOrgOrganizer) && (
               <Menu
                 anchorEl={adminAnchorEl}
                 open={Boolean(adminAnchorEl)}
                 onClose={handleAdminClose}
                 transformOrigin={{ vertical: "top", horizontal: "left" }}
               >
-                <MenuItem
-                  onClick={() => handleAdminNavigate("/admin/organizations")}
-                >
-                  Organisations
-                </MenuItem>
+                {isCurrentOrgAdmin && (
+                  <MenuItem
+                    onClick={() => handleAdminNavigate("/admin/organizations")}
+                  >
+                    Organisations
+                  </MenuItem>
+                )}
                 <MenuItem
                   onClick={handleAdminTemplates}
-                  disabled={!organizationIds.length || !isCurrentOrgAdmin}
+                  disabled={!currentOrganizationId}
                 >
                   Templates
                 </MenuItem>
-                <MenuItem
-                  onClick={handleAdminUsers}
-                  disabled={!currentOrganizationId || !isCurrentOrgAdmin}
-                >
-                  Users
-                </MenuItem>
-                <MenuItem
-                  onClick={() => handleAdminNavigate("/admin/reports")}
-                  disabled={!currentOrganizationId || !isCurrentOrgAdmin}
-                >
-                  Reports
-                </MenuItem>
+                {isCurrentOrgAdmin && (
+                  <>
+                    <MenuItem
+                      onClick={handleAdminUsers}
+                      disabled={!currentOrganizationId}
+                    >
+                      Users
+                    </MenuItem>
+                    <MenuItem
+                      onClick={() => handleAdminNavigate("/admin/reports")}
+                      disabled={!currentOrganizationId}
+                    >
+                      Reports
+                    </MenuItem>
+                  </>
+                )}
                 <MenuItem
                   onClick={handleUploadMeet}
-                  disabled={!currentOrganizationId || !isCurrentOrgAdmin}
+                  disabled={!currentOrganizationId}
                 >
                   Upload meet report...
                 </MenuItem>
@@ -540,6 +548,70 @@ function MainLayout() {
                     <ListItemText primary="Switch organisation" />
                   </ListItemButton>
                 )}
+                {(isCurrentOrgAdmin || isCurrentOrgOrganizer) && (
+                  <>
+                    <ListItemButton
+                      onClick={() => setMobileAdminOpen((open) => !open)}
+                      aria-expanded={mobileAdminOpen}
+                    >
+                      <ListItemText primary="Admin" />
+                    </ListItemButton>
+                    {mobileAdminOpen && (
+                      <List component="div" disablePadding>
+                        {isCurrentOrgAdmin && (
+                          <ListItemButton
+                            sx={{ pl: 4 }}
+                            onClick={() =>
+                              handleMobileNavigate("/admin/organizations")
+                            }
+                          >
+                            <ListItemText primary="Organisations" />
+                          </ListItemButton>
+                        )}
+                        {currentOrganizationId && (
+                          <ListItemButton
+                            sx={{ pl: 4 }}
+                            onClick={() =>
+                              handleMobileNavigate(
+                                `/admin/organizations/${currentOrganizationId}/templates`,
+                              )
+                            }
+                          >
+                            <ListItemText primary="Templates" />
+                          </ListItemButton>
+                        )}
+                        {isCurrentOrgAdmin && (
+                          <>
+                            <ListItemButton
+                              sx={{ pl: 4 }}
+                              onClick={() =>
+                                handleMobileNavigate("/admin/users")
+                              }
+                            >
+                              <ListItemText primary="Users" />
+                            </ListItemButton>
+                            <ListItemButton
+                              sx={{ pl: 4 }}
+                              onClick={() =>
+                                handleMobileNavigate("/admin/reports")
+                              }
+                            >
+                              <ListItemText primary="Reports" />
+                            </ListItemButton>
+                          </>
+                        )}
+                        {currentOrganizationId && (
+                          <ListItemButton
+                            sx={{ pl: 4 }}
+                            onClick={handleUploadMeet}
+                          >
+                            <ListItemText primary="Upload meet report..." />
+                          </ListItemButton>
+                        )}
+                      </List>
+                    )}
+                  </>
+                )}
               </List>
               <Divider sx={{ my: 1 }} />
               <List>
@@ -613,18 +685,6 @@ function MainLayout() {
                         <ListItemText primary="Organisation" />
                       </ListItemButton>
                     ) : null}
-                    {isCurrentOrgAdmin && (
-                      <ListItemButton
-                        onClick={() => handleMobileNavigate("/admin/reports")}
-                      >
-                        <ListItemText primary="Reports" />
-                      </ListItemButton>
-                    )}
-                    {isCurrentOrgAdmin && (
-                      <ListItemButton onClick={handleUploadMeet}>
-                        <ListItemText primary="Upload meet report..." />
-                      </ListItemButton>
-                    )}
                     <ListItemButton onClick={handleMobileLogout}>
                       <ListItemIcon>
                         <LogoutIcon fontSize="small" />
@@ -654,13 +714,15 @@ function MainLayout() {
         </AppBar>
       )}
       {!isMobile && user ? accountMenu : null}
-      {currentOrganizationId && isCurrentOrgAdmin && (
-        <UploadMeetDialog
-          open={uploadMeetOpen}
-          organizationId={currentOrganizationId}
-          onClose={() => setUploadMeetOpen(false)}
-        />
-      )}
+      <MaintenanceBanner message={user?.maintenanceMsg} />
+      {currentOrganizationId &&
+        (isCurrentOrgAdmin || isCurrentOrgOrganizer) && (
+          <UploadMeetDialog
+            open={uploadMeetOpen}
+            organizationId={currentOrganizationId}
+            onClose={() => setUploadMeetOpen(false)}
+          />
+        )}
       <Container
         maxWidth={isMobile ? false : "lg"}
         disableGutters={isMobile}
