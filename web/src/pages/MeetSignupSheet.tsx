@@ -657,9 +657,11 @@ function MeetSignupSheet() {
     return (
       <Box
         sx={{
-          minHeight: "100vh",
-          height: "100dvh",
+          height: "100vh",
+          "@supports (height: 100dvh)": { height: "100dvh" },
           position: "relative",
+          overflowY: "auto",
+          WebkitOverflowScrolling: "touch",
         }}
       >
         {isPreview ? (
@@ -922,8 +924,8 @@ function MeetSignupSheet() {
   return (
     <Box
       sx={{
-        minHeight: "100vh",
-        height: "100dvh",
+        height: "100vh",
+        "@supports (height: 100dvh)": { height: "100dvh" },
         position: "relative",
       }}
     >

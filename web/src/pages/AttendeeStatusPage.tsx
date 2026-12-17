@@ -123,24 +123,29 @@ export default function AttendeeStatusPage() {
   );
 
   return (
-    <Box sx={{ height: "100vh", position: "relative" }}>
+    <Box
+      sx={{
+        height: "100vh",
+        "@supports (height: 100dvh)": { height: "100dvh" },
+        position: "relative",
+      }}
+    >
       <Container
         maxWidth={isMobile ? false : "md"}
         disableGutters={isMobile}
         sx={{
           py: isMobile ? 0 : 6,
           pt: isMobile ? 0 : 6,
-          minHeight: "100vh",
           height: "100%",
           overflowY: "auto",
           WebkitOverflowScrolling: "touch",
+          pb: isMobile ? "calc(24px + env(safe-area-inset-bottom))" : 6,
         }}
       >
         <Paper
           variant="outlined"
           sx={{
             p: isMobile ? 2 : 3,
-            height: "100%",
             minHeight: "100%",
             borderRadius: isMobile ? 0 : 2,
             boxShadow: isMobile ? "none" : undefined,
