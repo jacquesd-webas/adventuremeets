@@ -11,3 +11,5 @@ coverage
 tests/cypress/videos
 tests/cypress/screenshots
 graphify-out/
+web/android
+web/ios
