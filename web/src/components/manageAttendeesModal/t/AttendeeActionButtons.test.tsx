@@ -29,6 +29,41 @@ describe("AttendeeActionButtons", () => {
     expect(screen.queryByText("Accept")).toBeNull();
   });
 
+  it("keeps the manual paid control for a confirmed attendee", () => {
+    const onPaid = vi.fn();
+    render(
+      <AttendeeActionButtons
+        attendee={{
+          status: AttendeeStatusEnum.Confirmed,
+          amountDueCents: 5000,
+          amountPaidCents: 2500,
+        }}
+        onUpdateStatus={vi.fn()}
+        onPaid={onPaid}
+        hasAmount
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "PAID" }));
+    expect(onPaid).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Payment link" })).toBeNull();
+  });
+
+  it("keeps the original deposit toggle when the meet has a deposit", () => {
+    render(
+      <AttendeeActionButtons
+        attendee={{ status: AttendeeStatusEnum.Confirmed, amountDueCents: 0 }}
+        onUpdateStatus={vi.fn()}
+        onPaid={vi.fn()}
+        hasAmount
+        hasDeposit
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "PAID DEP" }),
+    ).toBeInTheDocument();
+  });
+
   it("labels the rejection action Cancel only after a placement was notified", () => {
     const onUpdateStatus = vi.fn();
     const { rerender } = render(

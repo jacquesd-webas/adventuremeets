@@ -15,8 +15,21 @@ export class ReportQueryDto {
   @IsUUID()
   organizationId!: string;
 
-  @IsIn(["attendees", "meets", "members", "meet-details"])
-  type!: "attendees" | "meets" | "members" | "meet-details";
+  @IsIn([
+    "attendees",
+    "meets",
+    "members",
+    "payments",
+    "audit-log",
+    "meet-details",
+  ])
+  type!:
+    | "attendees"
+    | "meets"
+    | "members"
+    | "payments"
+    | "audit-log"
+    | "meet-details";
 
   @IsOptional()
   @IsUUID()
@@ -65,6 +78,16 @@ export type ReportRow = {
   meetCount?: number;
   org1Value?: string;
   org2Value?: string;
+  transactionAt?: string;
+  provider?: string;
+  amountCents?: number;
+  currencyCode?: string;
+  merchantReference?: string;
+  providerPaymentId?: string;
+  createdByName?: string | null;
+  timestamp?: string;
+  description?: string;
+  actorName?: string | null;
 };
 
 export type ReportOrganizationFields = { org1?: string; org2?: string };

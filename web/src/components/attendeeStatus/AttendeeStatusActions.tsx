@@ -16,12 +16,15 @@ import { ContactOrganizerDialog } from "./ContactOrganizerDialog";
 import { VerifyAttendeeEmailDialog } from "./VerifyAttendeeEmailDialog";
 import { WithdrawApplicationDialog } from "./WithdrawApplicationDialog";
 import { getMeetResponseWording } from "../../helpers/meetResponseWording";
+import { AttendeePaymentAction } from "./AttendeePaymentAction";
 
 type AttendeeStatusActionsProps = {
   meet: Meet;
   meetCode?: string;
   attendeeId?: string;
   attendeeStatus?: AttendeeStatusEnum | null;
+  amountDueCents?: number;
+  amountPaidCents?: number;
 };
 
 export function AttendeeStatusActions({
@@ -29,6 +32,8 @@ export function AttendeeStatusActions({
   meetCode,
   attendeeId,
   attendeeStatus,
+  amountDueCents = 0,
+  amountPaidCents = 0,
 }: AttendeeStatusActionsProps) {
   const wording = getMeetResponseWording(Boolean(meet.autoPlacement));
   const navigate = useNavigate();
@@ -37,6 +42,25 @@ export function AttendeeStatusActions({
   const [isContactOpen, setIsContactOpen] = useState(false);
   const [isWithdrawOpen, setIsWithdrawOpen] = useState(false);
   const [isVerifyOpen, setIsVerifyOpen] = useState(false);
+  const paymentRequired =
+    amountDueCents > amountPaidCents &&
+    attendeeStatus === AttendeeStatusEnum.Confirmed;
+  const canShowPayment = [
+    AttendeeStatusEnum.Confirmed,
+    AttendeeStatusEnum.CheckedIn,
+    AttendeeStatusEnum.Attended,
+  ].includes(attendeeStatus ?? AttendeeStatusEnum.Pending);
+  const hasOutstandingPayment = amountDueCents > amountPaidCents;
+  const paymentAction =
+    canShowPayment && meetCode && attendeeId ? (
+      <AttendeePaymentAction
+        meetCode={meetCode}
+        attendeeId={attendeeId}
+        amountDueCents={amountDueCents}
+        amountPaidCents={amountPaidCents}
+        inStatusBox={hasOutstandingPayment}
+      />
+    ) : null;
 
   return (
     <>
@@ -48,7 +72,12 @@ export function AttendeeStatusActions({
         />
       ) : (
         <>
-          <AttendeeStatusAlert status={attendeeStatus} />
+          <AttendeeStatusAlert
+            status={attendeeStatus}
+            paymentRequired={paymentRequired}
+            actionComponent={hasOutstandingPayment ? paymentAction : null}
+          />
+          {!hasOutstandingPayment && paymentAction}
 
           <Typography variant="body1">
             You may choose to make changes to your {wording.noun} using any of

@@ -2,6 +2,8 @@ import { Box, Card, CardActionArea, Stack, Typography } from "@mui/material";
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import EventAvailableOutlinedIcon from "@mui/icons-material/EventAvailableOutlined";
 import BadgeOutlinedIcon from "@mui/icons-material/BadgeOutlined";
+import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
+import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import { Link } from "react-router-dom";
 import type { ReportType } from "../../types/Report";
@@ -32,6 +34,18 @@ export function ReportCard({
         "See how many meets each person applied for, including attendees without organisation membership.",
       color: "#9a5b21",
       icon: BadgeOutlinedIcon,
+    },
+    payments: {
+      title: "Payments report",
+      description: "See every payment link, payment and manual adjustment.",
+      color: "#385d94",
+      icon: PaymentsOutlinedIcon,
+    },
+    "audit-log": {
+      title: "Audit Log",
+      description: "Review actions recorded across this organisation.",
+      color: "#6d5592",
+      icon: HistoryOutlinedIcon,
     },
   }[type];
   const { color } = details;

@@ -1,5 +1,10 @@
 {{messageBody}}
 
+{{#ifPaymentUrl}}
+PAY NOW:
+{{paymentUrl}}
+{{/ifPaymentUrl}}
+
 {{#ifStatusUrl}}
 {{viewStatusLabel}}
 {{statusUrl}}

@@ -22,6 +22,7 @@ import { CreateOrganizationDto } from "./dto/create-organization.dto";
 import { CreateTemplateDto } from "./dto/create-template.dto";
 import { UpdateTemplateDto } from "./dto/update-template.dto";
 import { UpdateOrganizationDto } from "./dto/update-organization.dto";
+import { UpdatePaymentSettingsDto } from "./dto/update-payment-settings.dto";
 import { UpdateMemberDto } from "./dto/update-member.dto";
 import { CreateInviteLinkDto } from "./dto/create-invite-link.dto";
 import { InviteLinkDto } from "./dto/invite-link.dto";
@@ -411,6 +412,44 @@ export class OrganizationsController {
       target: `organization ${organization.name || "organization"}`,
     });
     return { organization };
+  }
+
+  @Get(":id/payment-settings")
+  async getPaymentSettings(
+    @Param("id") id: string,
+    @User() user?: UserProfile,
+  ) {
+    if (!user) throw new UnauthorizedException();
+    if (!this.authService.hasRole(user, id, "admin")) {
+      throw new ForbiddenException(
+        "You are not an administrator for this organization",
+      );
+    }
+    return this.organizationsService.getPaymentSettings(id);
+  }
+
+  @Patch(":id/payment-settings")
+  async updatePaymentSettings(
+    @Param("id") id: string,
+    @Body() dto: UpdatePaymentSettingsDto,
+    @User() user?: UserProfile,
+  ) {
+    if (!user) throw new UnauthorizedException();
+    if (!this.authService.hasRole(user, id, "admin")) {
+      throw new ForbiddenException(
+        "You are not an administrator for this organization",
+      );
+    }
+    const settings = await this.organizationsService.updatePaymentSettings(
+      id,
+      dto,
+    );
+    await this.auditLogService.addRecord({
+      orgId: id,
+      userId: user.id,
+      description: "Payment gateway settings updated",
+    });
+    return settings;
   }
 
   @Post(":id/logo")

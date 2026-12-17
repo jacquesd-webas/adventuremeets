@@ -25,6 +25,8 @@ export async function seed(knex: Knex): Promise<void> {
   await knex("meet_meta_values").del();
   await knex("meet_meta_definitions").del();
   await knex("meet_images").del();
+  await knex("attendee_payments").del();
+  await knex("audit_log").del();
   await knex("meet_attendees").del();
   await knex("meets").del();
   await knex("invite_links").del();

@@ -11,6 +11,8 @@ type MeetAttendeeResponse = {
     email?: string | null;
     phone?: string | null;
     name?: string | null;
+    amountDueCents: number;
+    amountPaidCents: number;
   };
   attendingAttendees?: MeetAttendeePreview[];
 };

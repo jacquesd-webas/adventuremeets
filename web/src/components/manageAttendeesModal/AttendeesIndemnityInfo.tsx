@@ -18,6 +18,7 @@ import { useResendIndemnityConfirmation } from "../../hooks/useResendIndemnityCo
 import { AttendeeIndemnityFingerprintDetails } from "./AttendeeIndemnityFingerprintDetails";
 import { AttendeeSignedIndemnityPdf } from "./AttendeeSignedIndemnityPdf";
 import { AttendeeNotesAndTags } from "./AttendeeNotesAndTags";
+import { AttendeePayments } from "./AttendeePayments";
 
 type AttendeesIndemnityInfoProps = {
   hasIndemnity?: boolean;
@@ -28,7 +29,16 @@ type AttendeesIndemnityInfoProps = {
   needIndemnityConfirmationEmail?: boolean;
   meetId?: string | null;
   attendeeId: string;
+  amountDueCents?: number;
+  amountPaidCents?: number;
+  currencySymbol?: string;
   attendeeEmail?: string;
+  attendeeStatus?: string | null;
+  onPaymentLinkReady?: (payment: {
+    attendeeId: string;
+    paymentId: string;
+    link: string;
+  }) => void;
   guests?: number | null;
   guestOfLabel?: string | null;
   inviteDisabled: boolean;
@@ -50,7 +60,12 @@ export function AttendeesIndemnityInfo({
   needIndemnityConfirmationEmail = false,
   meetId,
   attendeeId,
+  amountDueCents = 0,
+  amountPaidCents = 0,
+  currencySymbol,
   attendeeEmail,
+  attendeeStatus,
+  onPaymentLinkReady,
   guests,
   guestOfLabel = null,
   inviteDisabled,
@@ -258,12 +273,25 @@ export function AttendeesIndemnityInfo({
           </Stack>
         )}
         {meetId ? (
-          <AttendeeNotesAndTags
-            key={attendeeId}
-            meetId={meetId}
-            attendeeId={attendeeId}
-            canManageMeet={canManageMeet}
-          />
+          <>
+            <AttendeeNotesAndTags
+              key={attendeeId}
+              meetId={meetId}
+              attendeeId={attendeeId}
+              canManageMeet={canManageMeet}
+            />
+            <AttendeePayments
+              meetId={meetId}
+              attendeeId={attendeeId}
+              amountDueCents={amountDueCents}
+              amountPaidCents={amountPaidCents}
+              currencySymbol={currencySymbol}
+              canManageMeet={canManageMeet}
+              attendeeEmail={attendeeEmail}
+              attendeeStatus={attendeeStatus}
+              onPaymentLinkReady={onPaymentLinkReady}
+            />
+          </>
         ) : null}
       </Box>
     </>

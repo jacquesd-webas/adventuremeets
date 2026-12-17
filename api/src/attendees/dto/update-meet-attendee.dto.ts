@@ -4,10 +4,12 @@ import {
   IsDateString,
   IsEmail,
   IsInt,
+  Max,
   IsOptional,
   IsString,
   IsUUID,
   Min,
+  ValidateIf,
   ValidateNested,
 } from "class-validator";
 import { Type } from "class-transformer";
@@ -78,6 +80,20 @@ export class UpdateMeetAttendeeDto {
   @IsOptional()
   @IsString()
   status?: string;
+
+  @ApiPropertyOptional({ description: "Amount due in cents" })
+  @ValidateIf((_dto, value) => value !== undefined)
+  @IsInt()
+  @Min(0)
+  @Max(Number.MAX_SAFE_INTEGER)
+  amountDueCents?: number;
+
+  @ApiPropertyOptional({ description: "Amount paid in cents" })
+  @ValidateIf((_dto, value) => value !== undefined)
+  @IsInt()
+  @Min(0)
+  @Max(Number.MAX_SAFE_INTEGER)
+  amountPaidCents?: number;
 
   @ApiPropertyOptional({ description: "User id (UUID)" })
   @IsOptional()

@@ -558,11 +558,34 @@ export class AttendeesController {
     const meet = await this.meetsService.findOne(meetId);
     this.assertCanAccessMeetAttendees(user, meet);
 
+    if (
+      meet.organizationId &&
+      (dto.paidFullAt !== undefined || dto.paidDepositAt !== undefined)
+    ) {
+      const settings = await this.organizationsService.getPaymentSettings(
+        meet.organizationId,
+      );
+      if (settings.paymentProvider === "stitch") {
+        throw new BadRequestException(
+          "Stitch payment status is updated from verified callbacks",
+        );
+      }
+    }
+
     const attendee = await this.meetsService.updateAttendee(
       meetId,
       attendeeId,
       dto,
+      { paymentAdjustmentUserId: user.id },
     );
+    if (
+      Object.keys(dto).length > 0 &&
+      Object.keys(dto).every(
+        (key) => key === "amountDueCents" || key === "amountPaidCents",
+      )
+    ) {
+      return attendee;
+    }
     let auditAction = "updated attendee for";
     if (dto.status === "confirmed") {
       auditAction = "accepted application for";

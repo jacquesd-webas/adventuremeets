@@ -50,6 +50,7 @@ type MessageModalProps = {
   defaultSubject?: string;
   defaultBody?: string;
   includeStatusUrl?: boolean;
+  paymentId?: string;
 };
 
 function isConfirmedAttendeeStatus(status?: string) {
@@ -209,6 +210,7 @@ export function MessageModal({
   defaultSubject = "",
   defaultBody = "",
   includeStatusUrl = true,
+  paymentId,
 }: MessageModalProps) {
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down("sm"));
@@ -406,7 +408,8 @@ export function MessageModal({
     includeInvited,
   ].filter(Boolean).length;
   const disableGroupSend =
-    autoResponse && !attendeeIds && selectedBulkGroupCount > 1;
+    Boolean(paymentId) ||
+    (autoResponse && !attendeeIds && selectedBulkGroupCount > 1);
 
   useEffect(() => {
     if (autoResponse) {
@@ -545,6 +548,7 @@ export function MessageModal({
         text,
         includeStatusUrl,
         sendAsGroup,
+        paymentId,
       })),
     });
   };
@@ -599,6 +603,7 @@ export function MessageModal({
         markNotified: boolean;
         includeStatusUrl: boolean;
         sendAsGroup: boolean;
+        paymentId?: string;
       }[] = [];
 
       if (autoResponse && (!attendeeIds || attendeeIds.length === 0)) {
@@ -684,6 +689,7 @@ export function MessageModal({
             markNotified: job.markNotified,
             includeStatusUrl: job.includeStatusUrl,
             sendAsGroup: job.sendAsGroup,
+            paymentId,
           });
 
           setSendProgress((current) =>
@@ -765,7 +771,7 @@ export function MessageModal({
                   control={
                     <Switch
                       checked={autoResponse}
-                      disabled={Boolean(customFilters)}
+                      disabled={Boolean(customFilters) || Boolean(paymentId)}
                       onChange={(e) => {
                         const checked = e.target.checked;
                         setAutoResponse(checked);

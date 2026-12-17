@@ -4,4 +4,6 @@ export const organizationQueryKeys = {
     ["organization", organizationId] as const,
   whatsapp: (organizationId?: string) =>
     ["organization", organizationId, "whatsapp"] as const,
+  paymentSettings: (organizationId?: string) =>
+    ["organization", organizationId, "payment-settings"] as const,
 };

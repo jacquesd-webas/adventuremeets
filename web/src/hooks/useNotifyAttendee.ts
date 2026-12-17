@@ -11,6 +11,7 @@ export type NotifyAttendeePayload = {
   markNotified?: boolean;
   includeStatusUrl?: boolean;
   sendAsGroup?: boolean;
+  paymentId?: string;
 };
 
 export function useNotifyAttendee() {

@@ -20,6 +20,7 @@ type ConfirmClosedStatusDialogProps = {
   meet: Meet;
   attendee?: Attendee;
   status?: AttendeeStatusEnum | null;
+  amountDueCents?: number;
   onClose: () => void;
   onDone: () => void;
 };
@@ -29,6 +30,7 @@ export function ConfirmClosedStatusDialog({
   meet,
   attendee,
   status,
+  amountDueCents,
   onClose,
   onDone,
 }: ConfirmClosedStatusDialogProps) {
@@ -76,6 +78,7 @@ export function ConfirmClosedStatusDialog({
         meetId: meet.id,
         attendeeId: attendee.id,
         status: requiresReason ? cancellationStatus : status,
+        amountDueCents,
         sendMessage: shouldSendMessage,
         subject: editableSubject,
         text: editableMessage,

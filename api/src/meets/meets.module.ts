@@ -17,6 +17,7 @@ import { MeetWhatsappController } from "./meet-whatsapp.controller";
 import { MeetWhatsappService } from "./meet-whatsapp.service";
 import { AttendeeTagsController } from "./attendee-tags.controller";
 import { AttendeeTagsService } from "./attendee-tags.service";
+import { PaymentsModule } from "../payments/payments.module";
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { AttendeeTagsService } from "./attendee-tags.service";
     UsersModule,
     OrganizationsModule,
     AuditLogModule,
+    PaymentsModule,
   ],
   controllers: [
     MeetsController,

@@ -11,7 +11,10 @@ import {
 
 async function bootstrap() {
   loadEnv();
-  const app = await NestFactory.create(AppModule, { bufferLogs: false });
+  const app = await NestFactory.create(AppModule, {
+    bufferLogs: false,
+    rawBody: true,
+  });
 
   const bootstrapLogger = new Logger("Bootstrap");
   app.useLogger(bootstrapLogger);

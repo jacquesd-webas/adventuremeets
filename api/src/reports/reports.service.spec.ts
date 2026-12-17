@@ -94,6 +94,70 @@ describe("ReportsService", () => {
     expect(repository.findReport).toHaveBeenCalledWith(filters);
   });
 
+  it("accepts payment statuses and exports transaction details", async () => {
+    const filters = { ...query, type: "payments" as const, status: "reversed" };
+    repository.findReport.mockResolvedValue({
+      rows: [
+        {
+          id: "payment-1",
+          transactionAt: "2026-12-01T12:00:00Z",
+          meetName: "Walk",
+          attendeeName: "Alice",
+          email: "alice@example.com",
+          provider: "manual",
+          createdByName: "Jane Smith",
+          amountCents: -5000,
+          currencyCode: "ZAR",
+          status: "reversed",
+          merchantReference: "manual-1",
+          providerPaymentId: null,
+        },
+      ],
+      total: 1,
+    });
+    await service.findReport(filters, user);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(
+      (await service.exportReport(filters, user)) as unknown as Parameters<
+        typeof workbook.xlsx.load
+      >[0],
+    );
+    const rows = workbook.getWorksheet("Payments")!;
+    expect(rows.getRow(1).values).toContain("Amount (cents)");
+    expect(rows.getRow(2).values).toContain(-5000);
+    expect(rows.getRow(2).values).toContain("reversed");
+    expect(rows.getRow(2).values).toContain("Jane Smith");
+  });
+
+  it("exports all audit actions for the requested organisation", async () => {
+    const filters = { ...query, type: "audit-log" as const, search: "payment" };
+    repository.findReport.mockResolvedValue({
+      rows: [
+        {
+          id: "audit-1",
+          timestamp: "2026-12-01T12:00:00Z",
+          actorName: "Jane Smith",
+          description: "Jane Smith manually changed payment",
+          meetName: "Walk",
+          attendeeName: "Alice",
+        },
+      ],
+      total: 1,
+    });
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(
+      (await service.exportReport(filters, user)) as unknown as Parameters<
+        typeof workbook.xlsx.load
+      >[0],
+    );
+    expect(auth.hasRole).toHaveBeenCalledWith(user, "org", "admin");
+    const rows = workbook.getWorksheet("Audit log")!;
+    expect(rows.getRow(1).values).toContain("Action");
+    expect(rows.getRow(2).values).toContain(
+      "Jane Smith manually changed payment",
+    );
+  });
+
   it("validates report type, organisation ID and pagination", async () => {
     const dto = plainToInstance(ReportQueryDto, {
       organizationId: "bad",

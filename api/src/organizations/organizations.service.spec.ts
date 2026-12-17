@@ -10,6 +10,7 @@ const buildBuilder = () => {
   builder.leftJoin = jest.fn().mockReturnValue(builder);
   builder.join = jest.fn().mockReturnValue(builder);
   builder.where = jest.fn().mockReturnValue(builder);
+  builder.whereIn = jest.fn().mockReturnValue(builder);
   builder.whereNull = jest.fn().mockReturnValue(builder);
   builder.andWhere = jest.fn().mockReturnValue(builder);
   builder.whereRaw = jest.fn().mockReturnValue(builder);
@@ -55,6 +56,88 @@ describe("OrganizationsService", () => {
   beforeEach(() => {
     (objectStorageService.upload as jest.Mock).mockReset();
     (objectStorageService.remove as jest.Mock).mockReset();
+  });
+
+  it("does not include payment secrets in organisation lists", async () => {
+    const organizationsBuilder = buildBuilder();
+    organizationsBuilder.__resolvedValue = [
+      {
+        id: "org-1",
+        name: "Club",
+        user_count: "1",
+        template_count: "0",
+        payment_client_secret: "client-secret",
+        payment_client_id: "client-id",
+        payment_baseurl: "https://express.stitch.money",
+        payment_webhook_secret: "webhook-secret",
+      },
+    ];
+    const db = {
+      getClient: () => () => organizationsBuilder,
+    } as unknown as DatabaseService;
+    const service = new OrganizationsService(
+      db,
+      emailService,
+      objectStorageService,
+    );
+
+    const [organization] = await service.findAllByIds(["org-1"]);
+    expect(organization).not.toHaveProperty("payment_client_secret");
+    expect(organization).not.toHaveProperty("payment_client_id");
+    expect(organization).not.toHaveProperty("payment_baseurl");
+    expect(organization).not.toHaveProperty("payment_webhook_secret");
+  });
+
+  it("stores the payment provider and enables the organisation payment feature together", async () => {
+    const organizationBuilder = {
+      where: jest.fn().mockReturnThis(),
+      update: jest.fn().mockResolvedValue(1),
+      select: jest.fn().mockReturnThis(),
+      first: jest.fn().mockResolvedValue({
+        payment_provider: "stitch",
+        payment_client_id: "client-id",
+        payment_baseurl: "https://express.stitch.money",
+        payment_client_secret: "secret",
+        payment_webhook_secret: "whsec_test",
+      }),
+    };
+    const featuresBuilder = {
+      insert: jest.fn().mockReturnThis(),
+      onConflict: jest.fn().mockReturnThis(),
+      merge: jest.fn().mockResolvedValue(1),
+    };
+    const client: any = (table: string) =>
+      table === "organizations" ? organizationBuilder : featuresBuilder;
+    client.transaction = (callback: (trx: any) => Promise<unknown>) =>
+      callback(client);
+    const db = { getClient: () => client } as unknown as DatabaseService;
+    const service = new OrganizationsService(
+      db,
+      emailService,
+      objectStorageService,
+    );
+
+    await expect(
+      service.updatePaymentSettings("org-1", {
+        paymentProvider: "stitch",
+        paymentClientId: "client-id",
+        paymentBaseUrl: "https://express.stitch.money",
+      }),
+    ).resolves.toMatchObject({
+      paymentProvider: "stitch",
+      hasClientSecret: true,
+    });
+    expect(organizationBuilder.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payment_provider: "stitch",
+        payment_client_id: "client-id",
+      }),
+    );
+    expect(featuresBuilder.merge).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payments_enabled: true,
+      }),
+    );
   });
 
   it("reads the organisation's named report fields", async () => {

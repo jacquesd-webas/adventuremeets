@@ -63,6 +63,7 @@ describe("AttendeesController", () => {
 
   const organizationsService = {
     findLogoUrlById: jest.fn(),
+    getPaymentSettings: jest.fn(),
   } as unknown as OrganizationsService;
 
   const indemnityTemplates = {
@@ -1021,6 +1022,7 @@ describe("AttendeesController", () => {
       "meet-1",
       "attendee-1",
       dto,
+      { paymentAdjustmentUserId: "user-1" },
     );
     expect(auditLogService.addRecord).toHaveBeenCalledWith({
       orgId: "org-1",
@@ -1030,6 +1032,49 @@ describe("AttendeesController", () => {
       action: "set attendee status to checked-in for",
       target: "meet Sunrise Hike",
     });
+  });
+
+  it("does not allow manual paid timestamps for Stitch organisations", async () => {
+    (meetsService.findOne as jest.Mock).mockResolvedValue(meet);
+    (authService.hasRole as jest.Mock).mockReturnValue(true);
+    (organizationsService.getPaymentSettings as jest.Mock).mockResolvedValue({
+      paymentProvider: "stitch",
+    });
+
+    await expect(
+      controller.update(
+        "meet-1",
+        "attendee-1",
+        {
+          paidFullAt: new Date().toISOString(),
+        },
+        user,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(meetsService.updateAttendee).not.toHaveBeenCalled();
+  });
+
+  it("uses the transaction audit for a manual payment update without a duplicate generic entry", async () => {
+    (meetsService.findOne as jest.Mock).mockResolvedValue(meet);
+    (authService.hasRole as jest.Mock).mockReturnValue(true);
+    (meetsService.updateAttendee as jest.Mock).mockResolvedValue({
+      attendee: { id: "attendee-1", amount_paid_cents: 5000 },
+    });
+
+    await controller.update(
+      "meet-1",
+      "attendee-1",
+      { amountDueCents: 10000, amountPaidCents: 5000 },
+      user,
+    );
+
+    expect(meetsService.updateAttendee).toHaveBeenCalledWith(
+      "meet-1",
+      "attendee-1",
+      { amountDueCents: 10000, amountPaidCents: 5000 },
+      { paymentAdjustmentUserId: "user-1" },
+    );
+    expect(auditLogService.addRecord).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -1098,6 +1143,7 @@ describe("AttendeesController", () => {
       "meet-1",
       "attendee-1",
       dto,
+      { paymentAdjustmentUserId: "user-1" },
     );
   });
 

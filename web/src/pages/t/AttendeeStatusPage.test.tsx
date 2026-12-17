@@ -27,19 +27,47 @@ vi.mock("../../components/meet/MeetInfoSummary", () => ({
   MeetInfoSummary: ({
     meet,
     attendingAttendees,
+    maxDescriptionLines,
   }: {
     meet: { name: string };
     attendingAttendees?: Array<{ id: string }>;
+    maxDescriptionLines?: number;
   }) => (
     <div>
       {meet.name}
       <span>attending {attendingAttendees?.length ?? 0}</span>
+      <span>description limit {maxDescriptionLines ?? "none"}</span>
     </div>
   ),
 }));
 
 vi.mock("../../components/attendeeStatus/AttendeeStatusAlert", () => ({
-  AttendeeStatusAlert: () => <div>status alert</div>,
+  AttendeeStatusAlert: ({
+    actionComponent,
+    paymentRequired,
+  }: {
+    actionComponent?: React.ReactNode;
+    paymentRequired?: boolean;
+  }) => (
+    <div role="alert">
+      {paymentRequired ? "payment required" : "status alert"}
+      {actionComponent}
+    </div>
+  ),
+}));
+
+vi.mock("../../components/attendeeStatus/AttendeePaymentAction", () => ({
+  AttendeePaymentAction: ({
+    amountDueCents,
+    amountPaidCents,
+  }: {
+    amountDueCents: number;
+    amountPaidCents: number;
+  }) => (
+    <div>
+      payment {amountDueCents} / {amountPaidCents}
+    </div>
+  ),
 }));
 
 vi.mock("../../components/attendeeStatus/AttendeeRsvp", () => ({
@@ -86,7 +114,10 @@ function renderPage() {
       future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
     >
       <Routes>
-        <Route path="/meets/:code/:attendeeId" element={<AttendeeStatusPage />} />
+        <Route
+          path="/meets/:code/:attendeeId"
+          element={<AttendeeStatusPage />}
+        />
       </Routes>
     </MemoryRouter>,
   );
@@ -96,7 +127,12 @@ describe("AttendeeStatusPage", () => {
   beforeEach(() => {
     vi.mocked(useFetchMeetAttendeeStatus).mockReturnValue({
       data: {
-        attendee: { id: "attendee-1", status: "confirmed" },
+        attendee: {
+          id: "attendee-1",
+          status: "confirmed",
+          amountDueCents: 10000,
+          amountPaidCents: 2500,
+        },
         attendingAttendees: [{ id: "attendee-2", name: "Alice Walker" }],
       },
       attendingAttendees: [{ id: "attendee-2", name: "Alice Walker" }],
@@ -122,6 +158,7 @@ describe("AttendeeStatusPage", () => {
     renderPage();
 
     expect(await screen.findByText("meet wall meet-1")).toBeInTheDocument();
+    expect(screen.getByText("description limit 2")).toBeInTheDocument();
   });
 
   it("shows the meet wall for closed meets after the start time", async () => {
@@ -140,6 +177,7 @@ describe("AttendeeStatusPage", () => {
     renderPage();
 
     expect(await screen.findByText("meet wall meet-2")).toBeInTheDocument();
+    expect(screen.getByText("description limit 2")).toBeInTheDocument();
   });
 
   it("does not show the meet wall for closed meets before the start time", () => {
@@ -158,6 +196,7 @@ describe("AttendeeStatusPage", () => {
     renderPage();
 
     expect(screen.queryByText("meet wall meet-3")).not.toBeInTheDocument();
+    expect(screen.getByText("description limit 2")).toBeInTheDocument();
   });
 
   it("passes attending attendee previews to the summary for confirmed attendees", () => {
@@ -176,5 +215,11 @@ describe("AttendeeStatusPage", () => {
     renderPage();
 
     expect(screen.getByText("attending 1")).toBeInTheDocument();
+    expect(screen.getByText("description limit 2")).toBeInTheDocument();
+    expect(screen.getByText("payment 10000 / 2500")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toContainElement(
+      screen.getByText("payment 10000 / 2500"),
+    );
+    expect(screen.getByText("payment required")).toBeInTheDocument();
   });
 });

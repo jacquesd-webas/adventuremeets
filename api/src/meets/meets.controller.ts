@@ -53,6 +53,8 @@ import { MEET_STATUS } from "./constants/meet-status.enum";
 import { AdminCheckinDto } from "./dto/admin-checkin.dto";
 import { PreviewMeetMessageDto } from "./dto/preview-meet-message.dto";
 import { parseAttendeeWorkbook } from "./attendee-upload-workbook";
+import { PaymentsRepository } from "../payments/payments.repository";
+import { isUUID } from "class-validator";
 
 @ApiTags("Meets")
 @Controller("meets")
@@ -66,7 +68,31 @@ export class MeetsController {
     private readonly emailService: EmailService,
     private readonly db: DatabaseService,
     private readonly authService: AuthService,
+    private readonly paymentsRepository: PaymentsRepository,
   ) {}
+
+  private async paymentUrlForMessage(
+    meetId: string,
+    attendeeIds: string[] | undefined,
+    paymentId?: string,
+    sendAsGroup?: boolean,
+  ) {
+    if (paymentId === undefined) return undefined;
+    if (!isUUID(paymentId, "all") || sendAsGroup || attendeeIds?.length !== 1) {
+      throw new BadRequestException(
+        "Payment requests require one attendee and a valid payment link",
+      );
+    }
+    const link = await this.paymentsRepository.findPendingLinkForAttendee(
+      meetId,
+      attendeeIds[0],
+      paymentId,
+    );
+    if (!link?.payment_url) {
+      throw new BadRequestException("Payment link is no longer available");
+    }
+    return link.payment_url as string;
+  }
 
   private async getOrganizationLogoUrl(organizationId?: string | null) {
     if (!organizationId) return undefined;
@@ -928,6 +954,12 @@ export class MeetsController {
         const attendeeName = isGroupedMessage
           ? "everyone"
           : attendee.name || attendee.email || attendee.phone || "there";
+        const paymentUrl = await this.paymentUrlForMessage(
+          id,
+          attendeeIds,
+          message.paymentId,
+          isGroupedMessage,
+        );
         const { html } = renderEmailTemplate("meet-message", {
           meetName: meet.name,
           attendeeName,
@@ -937,6 +969,7 @@ export class MeetsController {
           timeZone: meet.timeZone,
           location: meet.location,
           statusUrl,
+          paymentUrl,
           includeStatusUrl,
           isGroupedMessage,
           organizerName: meet.organizerName || "the organiser",
@@ -973,6 +1006,7 @@ export class MeetsController {
         markNotified: { type: "boolean" },
         includeStatusUrl: { type: "boolean" },
         sendAsGroup: { type: "boolean" },
+        paymentId: { type: "string", format: "uuid" },
       },
       required: ["subject"],
     },
@@ -988,6 +1022,7 @@ export class MeetsController {
       markNotified?: boolean;
       includeStatusUrl?: boolean;
       sendAsGroup?: boolean;
+      paymentId?: string;
     },
     @User() user?: UserProfile,
   ) {
@@ -1033,6 +1068,13 @@ export class MeetsController {
       );
     }
 
+    const paymentUrl = await this.paymentUrlForMessage(
+      id,
+      body.attendeeIds,
+      body.paymentId,
+      body.sendAsGroup,
+    );
+
     const frontendUrl = (
       process.env.FRONTEND_URL || "http://localhost:5173"
     ).replace(/\/+$/, "");
@@ -1072,6 +1114,7 @@ export class MeetsController {
           timeZone: meet.timeZone,
           location: meet.location,
           statusUrl,
+          paymentUrl,
           includeStatusUrl,
           organizerName,
           organizerEmail,
@@ -1111,6 +1154,7 @@ export class MeetsController {
         timeZone: meet.timeZone,
         location: meet.location,
         statusUrl: "",
+        paymentUrl,
         includeStatusUrl: false,
         isGroupedMessage: true,
         organizerName,
@@ -1152,6 +1196,7 @@ export class MeetsController {
             timeZone: meet.timeZone,
             location: meet.location,
             statusUrl,
+            paymentUrl,
             includeStatusUrl,
             organizerName,
             organizerEmail,

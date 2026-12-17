@@ -37,6 +37,8 @@ export type Attendee = {
   };
   paidFullAt?: string;
   paidDepositAt?: string;
+  amountDueCents?: number;
+  amountPaidCents?: number;
   hasUnreadMessages: boolean;
   createdAt: string;
   updatedAt: string;

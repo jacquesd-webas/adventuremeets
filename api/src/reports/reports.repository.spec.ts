@@ -64,6 +64,78 @@ describe("ReportsRepository queries", () => {
     expect(queries[1].bindings.slice(-2)).toEqual([25, 25]);
   });
 
+  it("scopes payment transactions and exports all statuses with an inclusive date range", async () => {
+    const result = await repository.findReport(
+      Object.assign(new ReportQueryDto(), {
+        organizationId: "org-a",
+        type: "payments",
+        search: "ref%",
+        status: "reversed",
+        startDate: "2026-12-01",
+        endDate: "2026-12-02",
+        page: 2,
+        limit: 25,
+      }),
+    );
+    expect(result.total).toBe(4);
+    expect(queries).toHaveLength(2);
+    for (const query of queries) {
+      expect(query.sql).toContain('"p"."org_id" = ?');
+      expect(query.sql).toContain('"m"."organization_id" = ?');
+      expect(query.sql).toContain('"p"."created_at" < ?');
+      expect(query.bindings).toEqual(
+        expect.arrayContaining([
+          "org-a",
+          "reversed",
+          "2026-12-01T00:00:00Z",
+          "2026-12-03T00:00:00.000Z",
+          "%ref\\%%",
+        ]),
+      );
+    }
+    expect(queries[1].sql).toContain('"p"."amount_cents" as "amountCents"');
+    expect(queries[1].sql).toContain(
+      '"creator"."id" = "p"."created_by_user_id"',
+    );
+    expect(queries[1].sql).toContain('as "createdByName"');
+    expect(queries[1].sql).toContain(
+      '"p"."provider_payment_id" as "providerPaymentId"',
+    );
+    expect(queries[1].bindings.slice(-2)).toEqual([25, 25]);
+  });
+
+  it("scopes audit actions to the organisation and filters by action or actor", async () => {
+    const result = await repository.findReport(
+      Object.assign(new ReportQueryDto(), {
+        organizationId: "org-a",
+        type: "audit-log",
+        search: "Jane%",
+        startDate: "2026-12-01",
+        endDate: "2026-12-02",
+        page: 2,
+        limit: 25,
+      }),
+    );
+    expect(result.total).toBe(4);
+    expect(queries).toHaveLength(2);
+    for (const query of queries) {
+      expect(query.sql).toContain('"log"."org_id" = ?');
+      expect(query.sql).toContain('"log"."created_at" < ?');
+      expect(query.sql).toContain('"log"."description" ilike ?');
+      expect(query.bindings).toEqual(
+        expect.arrayContaining([
+          "org-a",
+          "2026-12-01T00:00:00Z",
+          "2026-12-03T00:00:00.000Z",
+          "%Jane\\%%",
+        ]),
+      );
+    }
+    expect(queries[1].sql).toContain('"log"."description"');
+    expect(queries[1].sql).toContain('as "actorName"');
+    expect(queries[1].bindings.slice(-2)).toEqual([25, 25]);
+  });
+
   it("retains meets with no attendees and separates registrations from attendance", async () => {
     await repository.findReport(
       Object.assign(new ReportQueryDto(), {

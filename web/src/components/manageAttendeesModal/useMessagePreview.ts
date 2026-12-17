@@ -9,6 +9,7 @@ export type MessagePreviewRequest = {
     text: string;
     includeStatusUrl: boolean;
     sendAsGroup: boolean;
+    paymentId?: string;
   }>;
 };
 

@@ -1,5 +1,27 @@
 <p style="margin: 0 0 16px 0">{{messageBody}}</p>
-{{#ifStatusUrl}}
+{{#ifPaymentUrl}}
+<p style="margin: 0 0 16px 0; text-align: center">
+  <a
+    href="{{paymentUrl}}"
+    style="display:inline-block;background:{{primaryColor}};color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:6px;"
+    >PAY NOW</a
+  >
+</p>
+<p style="margin: 0 0 16px 0; font-size: 13px; color: #475569">
+  If the button doesn't work, copy and paste this payment link into your
+  browser:
+</p>
+<p
+  style="
+    word-break: break-all;
+    font-size: 13px;
+    color: #475569;
+    margin: 0 0 16px 0;
+  "
+>
+  {{paymentUrl}}
+</p>
+{{/ifPaymentUrl}} {{#ifStatusUrl}}
 <p style="margin: 0 0 16px 0; font-size: 13px; color: #475569">
   {{manageResponseLead}}
 </p>

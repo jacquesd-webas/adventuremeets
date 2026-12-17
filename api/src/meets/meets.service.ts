@@ -878,7 +878,7 @@ export class MeetsService {
     const meet = await this.findOne(idOrCode);
     const attendee = await this.db
       .getClient()("meet_attendees")
-      .select("id", "status")
+      .select("id", "status", "amount_due_cents", "amount_paid_cents")
       .where({ meet_id: meet.id, id: attendeeId })
       .first();
     if (!attendee) {
@@ -2189,7 +2189,10 @@ export class MeetsService {
     meetId: string,
     attendeeId: string,
     dto: UpdateMeetAttendeeDto,
-    options?: { resetCancelledToPending?: boolean },
+    options?: {
+      resetCancelledToPending?: boolean;
+      paymentAdjustmentUserId?: string;
+    },
   ) {
     try {
       const updated = await this.db.getClient().transaction(async (trx) => {
@@ -2204,6 +2207,68 @@ export class MeetsService {
         const guardianName =
           dto.GuardianName ?? (dto as any).guardianName ?? undefined;
         let statusOverride: string | undefined;
+        let paymentAdjustment:
+          | {
+              previousDue: number;
+              previousPaid: number;
+              due: number;
+              paid: number;
+            }
+          | undefined;
+        let paymentDates:
+          | { paidFullAt: Date | null; paidDepositAt: Date | null }
+          | undefined;
+        if (
+          dto.amountPaidCents !== undefined &&
+          (dto.paidFullAt !== undefined || dto.paidDepositAt !== undefined)
+        ) {
+          throw new BadRequestException(
+            "Payment amounts and paid timestamps cannot be edited together",
+          );
+        }
+        if (
+          dto.amountDueCents !== undefined ||
+          dto.amountPaidCents !== undefined
+        ) {
+          const existingPayment = await trx("meet_attendees")
+            .where({ meet_id: meetId, id: attendeeId })
+            .forUpdate()
+            .first(
+              "amount_due_cents",
+              "amount_paid_cents",
+              "paid_full_at",
+              "paid_deposit_at",
+            );
+          if (!existingPayment)
+            throw new NotFoundException("Attendee not found");
+          const previousDue = Number(existingPayment.amount_due_cents);
+          const previousPaid = Number(existingPayment.amount_paid_cents);
+          const due = dto.amountDueCents ?? previousDue;
+          const paid = dto.amountPaidCents ?? previousPaid;
+          if (
+            !Number.isSafeInteger(due) ||
+            !Number.isSafeInteger(paid) ||
+            due < 0 ||
+            paid < 0
+          ) {
+            throw new BadRequestException("Invalid payment amounts");
+          }
+          if (due !== previousDue || paid !== previousPaid) {
+            const now = new Date();
+            paymentDates = {
+              paidFullAt:
+                due > 0 && paid >= due
+                  ? (existingPayment.paid_full_at ?? now)
+                  : null,
+              paidDepositAt:
+                paid > 0 && (due === 0 || paid < due)
+                  ? (existingPayment.paid_deposit_at ?? now)
+                  : existingPayment.paid_deposit_at,
+            };
+            if (paid === 0) paymentDates.paidDepositAt = null;
+            paymentAdjustment = { previousDue, previousPaid, due, paid };
+          }
+        }
         if (options?.resetCancelledToPending) {
           const existing = await trx("meet_attendees")
             .where({ meet_id: meetId, id: attendeeId })
@@ -2232,14 +2297,59 @@ export class MeetsService {
               indemnity_minors: dto.indemnityMinors,
               status: statusOverride ?? dto.status,
               user_id: dto.userId,
-              paid_full_at: dto.paidFullAt,
-              paid_deposit_at: dto.paidDepositAt,
+              paid_full_at: paymentDates
+                ? paymentDates.paidFullAt
+                : dto.paidFullAt,
+              paid_deposit_at: paymentDates
+                ? paymentDates.paidDepositAt
+                : dto.paidDepositAt,
+              amount_due_cents: dto.amountDueCents,
+              amount_paid_cents: dto.amountPaidCents,
               updated_at: new Date().toISOString(),
             },
             ["*"],
           );
         if (!row) {
           throw new NotFoundException("Attendee not found");
+        }
+        if (paymentAdjustment) {
+          const meet = await trx("meets")
+            .where({ id: meetId })
+            .first("organization_id");
+          const user = options?.paymentAdjustmentUserId
+            ? await trx("users")
+                .where({ id: options.paymentAdjustmentUserId })
+                .first("first_name", "last_name")
+            : null;
+          const actor =
+            [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
+            "User";
+          const paidDifference =
+            paymentAdjustment.paid - paymentAdjustment.previousPaid;
+          if (paidDifference !== 0) {
+            const reference = uuid();
+            await trx("attendee_payments").insert({
+              id: reference,
+              org_id: meet.organization_id,
+              meet_id: meetId,
+              attendee_id: attendeeId,
+              provider: "manual",
+              created_by_user_id: options?.paymentAdjustmentUserId ?? null,
+              merchant_reference: reference,
+              amount_cents: paidDifference,
+              status: paidDifference > 0 ? "paid" : "reversed",
+              paid_at: paidDifference > 0 ? new Date() : null,
+            });
+          }
+          await trx("audit_log").insert({
+            org_id: meet.organization_id,
+            user_id: options?.paymentAdjustmentUserId ?? null,
+            attendee_id: attendeeId,
+            meet_id: meetId,
+            description:
+              `${actor} manually changed payment: due ${paymentAdjustment.previousDue} to ${paymentAdjustment.due} cents, ` +
+              `paid ${paymentAdjustment.previousPaid} to ${paymentAdjustment.paid} cents`,
+          });
         }
         if (dto.metaValues) {
           await trx("meet_meta_values")
@@ -3499,6 +3609,8 @@ export class MeetsService {
       indemnityAcceptance: attendee.indemnity_acceptance ?? undefined,
       paidFullAt: attendee.paid_full_at ?? undefined,
       paidDepositAt: attendee.paid_deposit_at ?? undefined,
+      amountDueCents: Number(attendee.amount_due_cents ?? 0),
+      amountPaidCents: Number(attendee.amount_paid_cents ?? 0),
       hasUnreadMessages: attendee.has_unread_messages === true,
       createdAt: attendee.created_at ?? undefined,
       updatedAt: attendee.updated_at ?? undefined,

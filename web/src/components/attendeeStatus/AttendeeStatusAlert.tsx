@@ -1,8 +1,11 @@
 import { Alert, Stack, Typography } from "@mui/material";
+import type { ReactNode } from "react";
 import AttendeeStatusEnum from "../../types/AttendeeStatusEnum";
 
 type AttendeeStatusAlertProps = {
   status?: string | null;
+  paymentRequired?: boolean;
+  actionComponent?: ReactNode;
 };
 
 const statusMeta: Record<
@@ -19,11 +22,18 @@ const statusMeta: Record<
   [AttendeeStatusEnum.Attended]: { label: "Attended", severity: "success" },
 };
 
-export function AttendeeStatusAlert({ status }: AttendeeStatusAlertProps) {
-  const meta = statusMeta[status || AttendeeStatusEnum.Pending] || {
-    label: status || "Pending",
-    severity: "info",
-  };
+export function AttendeeStatusAlert({
+  status,
+  paymentRequired = false,
+  actionComponent,
+}: AttendeeStatusAlertProps) {
+  const meta =
+    status === AttendeeStatusEnum.Confirmed && paymentRequired
+      ? { label: "Confirmed - Payment required", severity: "info" as const }
+      : statusMeta[status || AttendeeStatusEnum.Pending] || {
+          label: status || "Pending",
+          severity: "info" as const,
+        };
 
   if (!status) return null;
 
@@ -46,6 +56,7 @@ export function AttendeeStatusAlert({ status }: AttendeeStatusAlertProps) {
         <Typography variant="h4" fontWeight={700}>
           {meta.label}
         </Typography>
+        {actionComponent}
       </Stack>
     </Alert>
   );

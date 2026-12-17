@@ -7,6 +7,8 @@ describe("ReportCard", () => {
     ["attendees", "All attendance report"],
     ["meets", "Meet reports"],
     ["members", "Member summary"],
+    ["payments", "Payments report"],
+    ["audit-log", "Audit Log"],
   ] as const)("links to the %s report", (type, title) => {
     render(
       <MemoryRouter>

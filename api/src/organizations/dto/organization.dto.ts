@@ -112,6 +112,9 @@ export class OrganizationDto {
   @ApiPropertyOptional()
   paymentsEnabled?: boolean;
 
+  @ApiPropertyOptional({ enum: ["stitch", "payfast"] })
+  paymentProvider?: "stitch" | "payfast" | null;
+
   @ApiPropertyOptional()
   diskQuotasEnabled?: boolean;
 

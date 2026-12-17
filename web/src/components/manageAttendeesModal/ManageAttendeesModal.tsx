@@ -33,6 +33,7 @@ import { AttendeeUploadConflictsDialog } from "./AttendeeUploadConflictsDialog";
 import { AttendeeUploadErrorDialog } from "./AttendeeUploadErrorDialog";
 import { MessageModal } from "./MessageModal";
 import { ConfirmClosedStatusDialog } from "./ConfirmClosedStatusDialog";
+import { AmountDueDialog } from "./AmountDueDialog";
 import Meet from "../../types/MeetModel";
 import { AttendeeResponses } from "./AttendeeResponses";
 import { AttendeeMessages } from "./AttendeeMessages";
@@ -61,6 +62,25 @@ type ManageAttendeesModalProps = {
   canManageMeet?: boolean;
   isOrganizer?: boolean;
   canViewIndemnityFingerprint?: boolean;
+};
+
+const amountDuePromptKey = (meetId: string) =>
+  `attendee-amount-due-prompt-skipped:${meetId}`;
+
+const shouldSkipAmountDuePrompt = (meetId: string) => {
+  try {
+    return sessionStorage.getItem(amountDuePromptKey(meetId)) === "true";
+  } catch {
+    return false;
+  }
+};
+
+const skipAmountDuePrompt = (meetId: string) => {
+  try {
+    sessionStorage.setItem(amountDuePromptKey(meetId), "true");
+  } catch {
+    // The acceptance still succeeds when browser storage is unavailable.
+  }
 };
 
 export function ManageAttendeesModal({
@@ -99,6 +119,10 @@ export function ManageAttendeesModal({
     null,
   );
   const [confirmDialog, setConfirmDialog] = useState(false);
+  const [amountDueOpen, setAmountDueOpen] = useState(false);
+  const [pendingAmountDueCents, setPendingAmountDueCents] = useState<number>();
+  const [pendingSkipAmountDuePrompt, setPendingSkipAmountDuePrompt] =
+    useState(false);
   const [notifyBeforeCloseOpen, setNotifyBeforeCloseOpen] = useState(false);
   const [notifyBeforeCloseAttendees, setNotifyBeforeCloseAttendees] = useState<
     Attendee[]
@@ -113,6 +137,7 @@ export function ManageAttendeesModal({
     subject: "",
     body: "",
     includeStatusUrl: true,
+    paymentId: undefined as string | undefined,
   });
   const [messageModalKey, setMessageModalKey] = useState(0);
   const [isDownloadingReport, setIsDownloadingReport] = useState(false);
@@ -247,7 +272,11 @@ export function ManageAttendeesModal({
     return { subject: "", content: "" };
   };
 
-  const applyStatus = async (status: string) => {
+  const applyStatus = async (
+    status: string,
+    amountDueCents?: number,
+    skipFuturePrompts = false,
+  ) => {
     if (!canManageAttendees || !meetId || !selectedAttendeeId) return;
     setIsUpdating(true);
     try {
@@ -255,8 +284,14 @@ export function ManageAttendeesModal({
         meetId,
         attendeeId: selectedAttendeeId,
         status,
+        amountDueCents,
       });
+      if (skipFuturePrompts) skipAmountDuePrompt(meetId);
       await refetch();
+    } catch (error: any) {
+      enqueueSnackbar(error?.message || "Could not update attendee status", {
+        variant: "error",
+      });
     } finally {
       setIsUpdating(false);
     }
@@ -264,38 +299,31 @@ export function ManageAttendeesModal({
 
   const handleAttendeePaid = async () => {
     if (!meetId || !selectedAttendeeId || !selectedAttendee) return;
-    if (!meet?.costCents && !meet?.depositCents) return;
+    const amountDueCents = Number(
+      selectedAttendee.amountDueCents ?? meet?.costCents ?? 0,
+    );
+    if (amountDueCents <= 0) return;
     setIsUpdating(true);
     try {
-      const now = new Date().toISOString();
       const hasDeposit = Boolean(selectedAttendee.paidDepositAt);
       const hasFull = Boolean(selectedAttendee.paidFullAt);
       const canUseDeposit = Boolean(meet?.depositCents);
-      let paidFullAt: string | null | undefined = undefined;
-      let paidDepositAt: string | null | undefined = undefined;
-
-      if (!canUseDeposit) {
-        paidFullAt = hasFull ? null : now;
-        paidDepositAt = hasFull ? null : undefined;
-      } else {
-        if (hasFull) {
-          paidFullAt = null;
-          paidDepositAt = null;
-        } else if (hasDeposit) {
-          paidFullAt = now;
-          paidDepositAt = undefined;
-        } else {
-          paidDepositAt = now;
-          paidFullAt = undefined;
-        }
-      }
+      const amountPaidCents = hasFull
+        ? 0
+        : !canUseDeposit || hasDeposit
+          ? amountDueCents
+          : Math.min(Number(meet?.depositCents), amountDueCents);
       await updateMeetAttendeeAsync({
         meetId,
         attendeeId: selectedAttendeeId,
-        paidFullAt,
-        paidDepositAt,
+        amountDueCents,
+        amountPaidCents,
       });
       await refetch();
+    } catch (error: any) {
+      enqueueSnackbar(error?.message || "Could not update payment status", {
+        variant: "error",
+      });
     } finally {
       setIsUpdating(false);
     }
@@ -421,6 +449,14 @@ export function ManageAttendeesModal({
   const handleUpdateStatus = (status: AttendeeStatusEnum) => {
     if (!canManageAttendees) return;
     if (!selectedAttendee) return;
+    if (status === AttendeeStatusEnum.Confirmed) {
+      if (meetId && shouldSkipAmountDuePrompt(meetId)) {
+        acceptWithAmountDue(Number(meet?.costCents ?? 0), false);
+        return;
+      }
+      setAmountDueOpen(true);
+      return;
+    }
     const isClosed = meetStatus === MeetStatusEnum.Closed;
     const isAlreadyNotified = Boolean(selectedAttendee.respondedAt);
     if (isClosed || isAlreadyNotified) {
@@ -429,6 +465,25 @@ export function ManageAttendeesModal({
       return;
     }
     applyStatus(status);
+  };
+
+  const acceptWithAmountDue = (
+    amountDueCents: number,
+    skipFuturePrompts: boolean,
+  ) => {
+    setAmountDueOpen(false);
+    setPendingAmountDueCents(amountDueCents);
+    setPendingSkipAmountDuePrompt(skipFuturePrompts);
+    if (meetStatus === MeetStatusEnum.Closed || selectedAttendee?.respondedAt) {
+      setPendingStatus(AttendeeStatusEnum.Confirmed);
+      setConfirmDialog(true);
+    } else {
+      void applyStatus(
+        AttendeeStatusEnum.Confirmed,
+        amountDueCents,
+        skipFuturePrompts,
+      );
+    }
   };
 
   const getUnnotifiedAttendees = () =>
@@ -546,17 +601,20 @@ export function ManageAttendeesModal({
     defaultSubject = "",
     defaultBody = "",
     includeStatusUrl = true,
+    paymentId,
   }: {
     attendeeIds?: string[];
     defaultSubject?: string;
     defaultBody?: string;
     includeStatusUrl?: boolean;
+    paymentId?: string;
   }) => {
     setMessageAttendeeIds(attendeeIds);
     setMessageModalDefaults({
       subject: defaultSubject,
       body: defaultBody,
       includeStatusUrl,
+      paymentId,
     });
     setMessageModalKey((prev) => prev + 1);
     if (fullScreen && selectedAttendeeId) {
@@ -599,6 +657,35 @@ export function ManageAttendeesModal({
       defaultSubject,
       defaultBody,
       includeStatusUrl: false,
+    });
+  };
+  const handlePaymentLinkReady = ({
+    attendeeId,
+    paymentId,
+    link,
+  }: {
+    attendeeId: string;
+    paymentId: string;
+    link: string;
+  }) => {
+    const attendee = attendees.find((item) => item.id === attendeeId);
+    if (!attendee || !meet) return;
+    const outstandingCents = Math.max(
+      0,
+      Number(attendee.amountDueCents ?? 0) -
+        Number(attendee.amountPaidCents ?? 0),
+    );
+    const amount = `${meet.currencySymbol ?? "R"}${(outstandingCents / 100).toFixed(2)}`;
+    openMessageModal({
+      attendeeIds: [attendeeId],
+      defaultSubject: `Payment requested for ${meet.name}`,
+      defaultBody:
+        `Hi ${attendeeLabel(attendee)},\n\n` +
+        `Please pay ${amount} for ${meet.name}.\n\n` +
+        `Payment link: ${link}\n\n` +
+        "You can also use the PAY NOW button below.",
+      includeStatusUrl: false,
+      paymentId,
     });
   };
   const mobileDrawerOpen = fullScreen && Boolean(selectedAttendee);
@@ -722,7 +809,12 @@ export function ManageAttendeesModal({
                     }
                     meetId={meetId}
                     attendeeId={selectedAttendee.id}
+                    amountDueCents={selectedAttendee.amountDueCents}
+                    amountPaidCents={selectedAttendee.amountPaidCents}
+                    currencySymbol={meet?.currencySymbol}
                     attendeeEmail={selectedAttendee.email}
+                    attendeeStatus={selectedAttendee.status}
+                    onPaymentLinkReady={handlePaymentLinkReady}
                     guests={selectedAttendee.guests}
                     guestOfLabel={guestOfLabel(selectedAttendee)}
                     showDivider={false}
@@ -874,7 +966,12 @@ export function ManageAttendeesModal({
                   }
                   meetId={meetId}
                   attendeeId={selectedAttendee.id}
+                  amountDueCents={selectedAttendee.amountDueCents}
+                  amountPaidCents={selectedAttendee.amountPaidCents}
+                  currencySymbol={meet?.currencySymbol}
                   attendeeEmail={selectedAttendee.email}
+                  attendeeStatus={selectedAttendee.status}
+                  onPaymentLinkReady={handlePaymentLinkReady}
                   guests={selectedAttendee.guests}
                   guestOfLabel={guestOfLabel(selectedAttendee)}
                   inviteDisabled={!baseInviteLink}
@@ -1174,27 +1271,42 @@ export function ManageAttendeesModal({
           defaultSubject={messageModalDefaults.subject}
           defaultBody={messageModalDefaults.body}
           includeStatusUrl={messageModalDefaults.includeStatusUrl}
+          paymentId={messageModalDefaults.paymentId}
         />
       )}
       {meet && (
         <ConfirmClosedStatusDialog
           open={confirmDialog}
           status={pendingStatus}
+          amountDueCents={pendingAmountDueCents}
           meet={meet}
           attendee={attendees.find((a) => a.id === selectedAttendeeId)!}
           onClose={() => {
             setConfirmDialog(false);
             setPendingStatus(null);
+            setPendingAmountDueCents(undefined);
+            setPendingSkipAmountDuePrompt(false);
             setIsUpdating(false);
           }}
           onDone={async () => {
             setConfirmDialog(false);
+            const skipFuturePrompts = pendingSkipAmountDuePrompt;
             setPendingStatus(null);
+            setPendingAmountDueCents(undefined);
+            setPendingSkipAmountDuePrompt(false);
             setIsUpdating(false);
+            if (skipFuturePrompts && meetId) skipAmountDuePrompt(meetId);
             await refetch();
           }}
         />
       )}
+      <AmountDueDialog
+        open={amountDueOpen}
+        defaultCents={Number(meet?.costCents ?? 0)}
+        currencySymbol={meet?.currencySymbol}
+        onClose={() => setAmountDueOpen(false)}
+        onConfirm={acceptWithAmountDue}
+      />
       <ConfirmActionDialog
         open={notifyBeforeCloseOpen}
         title="Notify attendees?"

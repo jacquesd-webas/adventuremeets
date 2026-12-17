@@ -8,6 +8,7 @@ export type UpdateAttendeeStatusPayload = {
   meetId: string;
   attendeeId: string;
   status: string;
+  amountDueCents?: number;
   sendMessage?: boolean;
   subject?: string;
   text?: string;
@@ -24,6 +25,7 @@ export function useUpdateAttendeeStatus() {
       meetId,
       attendeeId,
       status,
+      amountDueCents,
       sendMessage,
       subject,
       text,
@@ -39,7 +41,10 @@ export function useUpdateAttendeeStatus() {
           throw new Error("Failed to send notification to attendee");
         }
       }
-      return api.patch(`/meets/${meetId}/attendees/${attendeeId}`, { status });
+      return api.patch(`/meets/${meetId}/attendees/${attendeeId}`, {
+        status,
+        amountDueCents,
+      });
     },
     onSuccess: (_data, { meetId, attendeeId }) => {
       queryClient.invalidateQueries({ queryKey: ["meet-attendees", meetId] });

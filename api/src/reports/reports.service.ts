@@ -50,15 +50,27 @@ export class ReportsService {
           ]
         : query.type === "members"
           ? []
-          : [
-              "Draft",
-              "Published",
-              "Open",
-              "Closed",
-              "Cancelled",
-              "Postponed",
-              "Completed",
-            ];
+          : query.type === "audit-log"
+            ? []
+            : query.type === "payments"
+              ? [
+                  "initiating",
+                  "pending",
+                  "paid",
+                  "failed",
+                  "expired",
+                  "superseded",
+                  "reversed",
+                ]
+              : [
+                  "Draft",
+                  "Published",
+                  "Open",
+                  "Closed",
+                  "Cancelled",
+                  "Postponed",
+                  "Completed",
+                ];
     if (query.status && !statuses.includes(query.status))
       throw new BadRequestException("Invalid report status");
     this.validateDates(query.startDate, query.endDate);
@@ -173,6 +185,8 @@ export class ReportsService {
         attendees: "All attendance",
         meets: "All meets summary",
         members: "Member summary",
+        payments: "Payments",
+        "audit-log": "Audit log",
         "meet-details": "Meet detail",
       }[query.type],
     );
@@ -224,14 +238,36 @@ export class ReportsService {
                 ...organizationColumns,
                 ["meetCount", "Meets"],
               ]
-            : [
-                ["meetName", "Meet"],
-                ["organizerName", "Organiser"],
-                ["startTime", "Meet date"],
-                ["status", "Status"],
-                ["applied", "Applied"],
-                ["attended", "Attended"],
-              ];
+            : query.type === "payments"
+              ? [
+                  ["transactionAt", "Transaction date"],
+                  ["meetName", "Meet"],
+                  ["attendeeName", "Attendee"],
+                  ["email", "Email"],
+                  ["provider", "Provider"],
+                  ["createdByName", "Recorded by"],
+                  ["amountCents", "Amount (cents)"],
+                  ["currencyCode", "Currency"],
+                  ["status", "Status"],
+                  ["merchantReference", "Merchant reference"],
+                  ["providerPaymentId", "Provider payment ID"],
+                ]
+              : query.type === "audit-log"
+                ? [
+                    ["timestamp", "Date"],
+                    ["actorName", "User"],
+                    ["description", "Action"],
+                    ["meetName", "Meet"],
+                    ["attendeeName", "Attendee"],
+                  ]
+                : [
+                    ["meetName", "Meet"],
+                    ["organizerName", "Organiser"],
+                    ["startTime", "Meet date"],
+                    ["status", "Status"],
+                    ["applied", "Applied"],
+                    ["attended", "Attended"],
+                  ];
       worksheet.addRow(columns.map(([, label]) => safeCell(label)));
       for (const row of result.rows)
         worksheet.addRow(

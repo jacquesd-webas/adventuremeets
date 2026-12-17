@@ -121,6 +121,7 @@ export function useFetchOrganization(
     domainEnabled: org.domainEnabled ?? org.domain_enabled ?? undefined,
     whatsappEnabled: org.whatsappEnabled ?? org.whatsapp_enabled ?? undefined,
     paymentsEnabled: org.paymentsEnabled ?? org.payments_enabled ?? undefined,
+    paymentProvider: org.paymentProvider ?? org.payment_provider ?? null,
     diskQuotasEnabled:
       org.diskQuotasEnabled ?? org.disk_quotas_enabled ?? undefined,
     enableWebhooks: org.enableWebhooks ?? org.enable_webhooks ?? undefined,

@@ -526,9 +526,11 @@ export function renderEmailTemplate(
         includeStatusUrl,
       }),
       ...wording,
+      paymentUrl: messageVars.paymentUrl ?? "",
     };
     const flags = {
       ifStatusUrl: includeStatusUrl && Boolean(varsMap.statusUrl),
+      ifPaymentUrl: Boolean(varsMap.paymentUrl),
       ifOrganizerEmail: Boolean(varsMap.organizerEmail),
       ifGroupedMessage: Boolean(messageVars.isGroupedMessage),
       ifDirectMessage: !messageVars.isGroupedMessage,

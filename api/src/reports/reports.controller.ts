@@ -71,6 +71,8 @@ export class ReportsController {
           attendees: "all-attendance-report",
           meets: "all-meets-summary",
           members: "member-summary",
+          payments: "payments-report",
+          "audit-log": "audit-log-report",
           "meet-details": "meet-detail-report",
         }[query.type]
       }.xlsx"`,

@@ -23,6 +23,7 @@ import { useThemeMode } from "../context/ThemeModeContext";
 import { getOrganizationBackground } from "../helpers/organizationTheme";
 import { MeetStatusEnum } from "../types/MeetStatusEnum";
 import AttendeeStatusEnum from "../types/AttendeeStatusEnum";
+import { AttendeePaymentAction } from "../components/attendeeStatus/AttendeePaymentAction";
 
 const MeetWall = lazy(() =>
   import("../components/wall/MeetWall").then((module) => ({
@@ -117,7 +118,9 @@ export default function AttendeeStatusPage() {
     AttendeeStatusEnum.Confirmed,
     AttendeeStatusEnum.CheckedIn,
     AttendeeStatusEnum.Attended,
-  ].includes(attendeeStatusData?.attendee?.status ?? AttendeeStatusEnum.Pending);
+  ].includes(
+    attendeeStatusData?.attendee?.status ?? AttendeeStatusEnum.Pending,
+  );
 
   return (
     <Box sx={{ height: "100vh", position: "relative" }}>
@@ -147,7 +150,7 @@ export default function AttendeeStatusPage() {
             <MeetInfoSummary
               meet={meet}
               isPreview={false}
-              maxDescriptionLines={meet.imageUrl ? 6 : 9}
+              maxDescriptionLines={2}
               attendingAttendees={
                 shouldShowAttendingAttendees
                   ? attendeeStatusData?.attendingAttendees
@@ -169,7 +172,9 @@ export default function AttendeeStatusPage() {
             {shouldShowMeetWall ? (
               <Suspense
                 fallback={
-                  <Typography color="text.secondary">Loading meet wall...</Typography>
+                  <Typography color="text.secondary">
+                    Loading meet wall...
+                  </Typography>
                 }
               >
                 <MeetWall
@@ -183,8 +188,25 @@ export default function AttendeeStatusPage() {
                 meetCode={code}
                 attendeeId={attendeeStatusData?.attendee.id}
                 attendeeStatus={attendeeStatusData?.attendee.status}
+                amountDueCents={attendeeStatusData?.attendee.amountDueCents}
+                amountPaidCents={attendeeStatusData?.attendee.amountPaidCents}
               />
             )}
+            {shouldShowMeetWall &&
+              code &&
+              attendeeStatusData?.attendee &&
+              shouldShowAttendingAttendees && (
+                <AttendeePaymentAction
+                  meetCode={code}
+                  attendeeId={attendeeStatusData.attendee.id}
+                  amountDueCents={
+                    attendeeStatusData.attendee.amountDueCents ?? 0
+                  }
+                  amountPaidCents={
+                    attendeeStatusData.attendee.amountPaidCents ?? 0
+                  }
+                />
+              )}
           </Stack>
         </Paper>
       </Container>

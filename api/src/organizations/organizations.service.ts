@@ -8,6 +8,7 @@ import {
 import { randomBytes } from "crypto";
 import { DatabaseService } from "../database/database.service";
 import { UpdateOrganizationDto } from "./dto/update-organization.dto";
+import { UpdatePaymentSettingsDto } from "./dto/update-payment-settings.dto";
 import { OrganizationDto } from "./dto/organization.dto";
 import { OrganizationMinimalDto } from "./dto/organization-minimal.dto";
 import { CreateInviteLinkDto } from "./dto/create-invite-link.dto";
@@ -165,7 +166,7 @@ export class OrganizationsService {
     const wallImageBytes = Number(wallImageBytesRow?.total ?? 0);
 
     return {
-      ...org,
+      ...this.withoutPaymentSecrets(org),
       user_count: Number(org.user_count || 0),
       template_count: Number(org.template_count || 0),
       meet_count_total: Number(meetCountTotalRow?.count || 0),
@@ -239,7 +240,7 @@ export class OrganizationsService {
       })
       .orderBy("o.name", "asc");
     return rows.map((row) => ({
-      ...row,
+      ...this.withoutPaymentSecrets(row),
       logo_url: imageUrlFor(
         (row as { logo_object_key?: string }).logo_object_key,
       ),
@@ -880,6 +881,84 @@ export class OrganizationsService {
     return this.toOrganizationDto(row);
   }
 
+  private withoutPaymentSecrets(row: any) {
+    const result = { ...row };
+    delete result.payment_client_id;
+    delete result.payment_client_secret;
+    delete result.payment_baseurl;
+    delete result.payment_webhook_secret;
+    return result;
+  }
+
+  async getPaymentSettings(id: string) {
+    const row = await this.database
+      .getClient()("organizations")
+      .where({ id })
+      .select(
+        "payment_provider",
+        "payment_client_id",
+        "payment_client_secret",
+        "payment_baseurl",
+        "payment_webhook_secret",
+      )
+      .first();
+    if (!row) throw new NotFoundException("Organization not found");
+    return {
+      paymentProvider: row.payment_provider ?? null,
+      paymentClientId: row.payment_client_id ?? "",
+      paymentBaseUrl: row.payment_baseurl ?? "https://express.stitch.money",
+      hasClientSecret: Boolean(row.payment_client_secret),
+      hasWebhookSecret: Boolean(row.payment_webhook_secret),
+    };
+  }
+
+  async updatePaymentSettings(id: string, dto: UpdatePaymentSettingsDto) {
+    if (dto.paymentProvider === "payfast") {
+      throw new BadRequestException("PayFast is not supported yet");
+    }
+    if (dto.paymentBaseUrl) {
+      const url = new URL(dto.paymentBaseUrl);
+      if (
+        url.protocol !== "https:" ||
+        url.hostname !== "express.stitch.money" ||
+        url.username ||
+        url.password ||
+        url.search ||
+        url.hash ||
+        url.pathname !== "/"
+      ) {
+        throw new BadRequestException(
+          "Stitch base URL must be https://express.stitch.money",
+        );
+      }
+    }
+    const updates: Record<string, unknown> = {
+      updated_at: new Date().toISOString(),
+    };
+    if (dto.paymentProvider !== undefined)
+      updates.payment_provider = dto.paymentProvider;
+    if (dto.paymentClientId !== undefined)
+      updates.payment_client_id = dto.paymentClientId.trim() || null;
+    if (dto.paymentClientSecret?.trim())
+      updates.payment_client_secret = dto.paymentClientSecret.trim();
+    if (dto.paymentBaseUrl !== undefined)
+      updates.payment_baseurl = dto.paymentBaseUrl.replace(/\/+$/, "");
+    if (dto.paymentWebhookSecret?.trim())
+      updates.payment_webhook_secret = dto.paymentWebhookSecret.trim();
+    await this.database.getClient().transaction(async (trx) => {
+      const count = await trx("organizations").where({ id }).update(updates);
+      if (!count) throw new NotFoundException("Organization not found");
+      if (dto.paymentProvider !== undefined) {
+        const enabled = dto.paymentProvider === "stitch";
+        await trx("org_features")
+          .insert({ organization_id: id, payments_enabled: enabled })
+          .onConflict("organization_id")
+          .merge({ payments_enabled: enabled, updated_at: new Date() });
+      }
+    });
+    return this.getPaymentSettings(id);
+  }
+
   async uploadLogo(id: string, file: any) {
     const organization = await this.database
       .getClient()("organizations")
@@ -1358,6 +1437,7 @@ export class OrganizationsService {
       domainEnabled: row.domain_enabled ?? undefined,
       whatsappEnabled: row.whatsapp_enabled ?? undefined,
       paymentsEnabled: row.payments_enabled ?? undefined,
+      paymentProvider: row.payment_provider ?? null,
       diskQuotasEnabled: row.disk_quotas_enabled ?? undefined,
       enableWebhooks: row.enable_webhooks ?? undefined,
     };

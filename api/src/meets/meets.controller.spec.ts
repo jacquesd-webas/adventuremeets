@@ -72,6 +72,7 @@ import { DatabaseService } from "../database/database.service";
 import { UserProfile } from "../users/dto/user-profile.dto";
 import { OrganizationsService } from "../organizations/organizations.service";
 import { AuditLogService } from "../audit/audit-log.service";
+import { PaymentsRepository } from "../payments/payments.repository";
 
 describe("MeetsController", () => {
   let controller: MeetsController;
@@ -134,6 +135,9 @@ describe("MeetsController", () => {
     hasRole: jest.fn(),
     getUserOrganizationIds: jest.fn(),
   } as unknown as AuthService;
+  const paymentsRepository = {
+    findPendingLinkForAttendee: jest.fn(),
+  } as unknown as PaymentsRepository;
 
   const user: UserProfile = {
     id: "organizer-1",
@@ -196,6 +200,7 @@ describe("MeetsController", () => {
       emailService,
       db,
       authService,
+      paymentsRepository,
     );
     (organizationService.findLogoUrlById as jest.Mock).mockResolvedValue(
       "https://cdn.example.com/logos/org-1.webp",
@@ -1455,6 +1460,82 @@ describe("MeetsController", () => {
     );
     expect(emailService.sendEmail).not.toHaveBeenCalled();
     expect(emailService.saveMessage).not.toHaveBeenCalled();
+  });
+
+  it("previews and sends a payment request with a PAY NOW button for the selected attendee", async () => {
+    const paymentId = "bacbd553-0dd4-48b0-8ad5-2e62afef2337";
+    const paymentUrl = "https://express.stitch.money/pay-test";
+    process.env.MAIL_DOMAIN = "example.com";
+    (meetsService.findOne as jest.Mock).mockResolvedValue(meet);
+    (meetsService.getAttendeeContactById as jest.Mock).mockResolvedValue({
+      name: "Alex",
+      email: "alex@example.com",
+      status: "confirmed",
+    });
+    (
+      paymentsRepository.findPendingLinkForAttendee as jest.Mock
+    ).mockResolvedValue({
+      payment_url: paymentUrl,
+    });
+    setRoles({ organizer: true });
+    const message = {
+      attendeeIds: ["attendee-1"],
+      subject: "Payment requested",
+      text: "Please pay the outstanding amount.",
+      paymentId,
+      includeStatusUrl: false,
+    };
+
+    const preview = await controller.previewMessageAttendees(
+      "meet-1",
+      { messages: [message] },
+      user,
+    );
+    expect(preview.previews[0].html).toContain(`href="${paymentUrl}"`);
+    expect(preview.previews[0].html).toContain(">PAY NOW</a");
+
+    await controller.messageAttendees("meet-1", message, user);
+    expect(emailService.sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "alex@example.com",
+        html: expect.stringContaining(`href="${paymentUrl}"`),
+      }),
+    );
+    expect(paymentsRepository.findPendingLinkForAttendee).toHaveBeenCalledWith(
+      "meet-1",
+      "attendee-1",
+      paymentId,
+    );
+  });
+
+  it("rejects a payment request linked to a different attendee", async () => {
+    const paymentId = "bacbd553-0dd4-48b0-8ad5-2e62afef2337";
+    (meetsService.findOne as jest.Mock).mockResolvedValue(meet);
+    (meetsService.getAttendeeContactById as jest.Mock).mockResolvedValue({
+      name: "Alex",
+      email: "alex@example.com",
+    });
+    (
+      paymentsRepository.findPendingLinkForAttendee as jest.Mock
+    ).mockResolvedValue(null);
+    setRoles({ organizer: true });
+
+    await expect(
+      controller.previewMessageAttendees(
+        "meet-1",
+        {
+          messages: [
+            {
+              attendeeIds: ["attendee-2"],
+              subject: "Payment requested",
+              text: "Please pay.",
+              paymentId,
+            },
+          ],
+        },
+        user,
+      ),
+    ).rejects.toThrow("Payment link is no longer available");
   });
 
   it("omits personal links in a group message preview", async () => {

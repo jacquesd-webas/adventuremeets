@@ -15,6 +15,7 @@ import { TypesModule } from "./types/types.module";
 import { AuditLogModule } from "./audit/audit-log.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { StorageModule } from "./storage/storage.module";
+import { PaymentsModule } from "./payments/payments.module";
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { StorageModule } from "./storage/storage.module";
     AuditLogModule,
     NotificationsModule,
     StorageModule,
+    PaymentsModule,
   ],
   controllers: [],
   providers: [

@@ -20,6 +20,8 @@ export class ReportsRepository {
 
   async findReport(options: ReportQueryDto): Promise<ReportResponse> {
     if (options.type === "members") return this.findMembers(options);
+    if (options.type === "payments") return this.findPayments(options);
+    if (options.type === "audit-log") return this.findAuditLog(options);
     const client = this.db.getClient();
     const attendees = options.type === "attendees";
     const attendeeStatus = client.raw(
@@ -125,6 +127,122 @@ export class ReportsRepository {
     let rowsQuery = query
       .orderBy("m.start_time", "desc", "last")
       .orderBy(attendees ? "a.id" : "m.id", "asc");
+    if (options.limit)
+      rowsQuery = rowsQuery
+        .limit(options.limit)
+        .offset((options.page - 1) * options.limit);
+    const rows: ReportRow[] = await rowsQuery;
+    return { rows, total: Number(count?.total || 0) };
+  }
+
+  private async findPayments(options: ReportQueryDto): Promise<ReportResponse> {
+    const client = this.db.getClient();
+    const query = client("attendee_payments as p")
+      .join("meets as m", "m.id", "p.meet_id")
+      .join("meet_attendees as a", "a.id", "p.attendee_id")
+      .leftJoin("users as u", "u.id", "a.user_id")
+      .leftJoin("users as creator", "creator.id", "p.created_by_user_id")
+      .leftJoin("currencies as c", "c.id", "m.currency_id")
+      .where("p.org_id", options.organizationId)
+      .where("m.organization_id", options.organizationId);
+    if (options.startDate)
+      query.where("p.created_at", ">=", `${options.startDate}T00:00:00Z`);
+    if (options.endDate) {
+      const end = new Date(`${options.endDate}T00:00:00Z`);
+      end.setUTCDate(end.getUTCDate() + 1);
+      query.where("p.created_at", "<", end.toISOString());
+    }
+    if (options.status) query.where("p.status", options.status);
+    if (options.search?.trim()) {
+      const pattern = `%${options.search.trim().replace(/[\\%_]/g, "\\$&")}%`;
+      query.where(function () {
+        this.whereILike("m.name", pattern)
+          .orWhereILike("a.name", pattern)
+          .orWhereILike("a.email", pattern)
+          .orWhereILike("u.email", pattern)
+          .orWhereRaw(
+            "concat_ws(' ', creator.first_name, creator.last_name) ilike ?",
+            [pattern],
+          )
+          .orWhereILike("p.merchant_reference", pattern)
+          .orWhereILike("p.provider_payment_id", pattern);
+      });
+    }
+    const count = await query.clone().count({ total: "*" }).first();
+    let rowsQuery = query
+      .select(
+        "p.id",
+        "p.created_at as transactionAt",
+        "m.name as meetName",
+        "p.provider",
+        "p.amount_cents as amountCents",
+        "c.code as currencyCode",
+        "p.status",
+        "p.merchant_reference as merchantReference",
+        "p.provider_payment_id as providerPaymentId",
+      )
+      .select(
+        client.raw(
+          "coalesce(nullif(a.name, ''), nullif(concat_ws(' ', u.first_name, u.last_name), ''), 'Unknown attendee') as \"attendeeName\"",
+        ),
+        client.raw("coalesce(a.email, u.email, '') as email"),
+        client.raw(
+          "case when p.provider = ? then coalesce(nullif(concat_ws(' ', creator.first_name, creator.last_name), ''), ?) else null end as \"createdByName\"",
+          ["manual", "Unknown"],
+        ),
+      )
+      .orderBy("p.created_at", "desc")
+      .orderBy("p.id", "desc");
+    if (options.limit)
+      rowsQuery = rowsQuery
+        .limit(options.limit)
+        .offset((options.page - 1) * options.limit);
+    const rows: ReportRow[] = await rowsQuery;
+    return { rows, total: Number(count?.total || 0) };
+  }
+
+  private async findAuditLog(options: ReportQueryDto): Promise<ReportResponse> {
+    const client = this.db.getClient();
+    const query = client("audit_log as log")
+      .leftJoin("users as actor", "actor.id", "log.user_id")
+      .leftJoin("meets as m", "m.id", "log.meet_id")
+      .leftJoin("meet_attendees as a", "a.id", "log.attendee_id")
+      .where("log.org_id", options.organizationId);
+    if (options.startDate)
+      query.where("log.created_at", ">=", `${options.startDate}T00:00:00Z`);
+    if (options.endDate) {
+      const end = new Date(`${options.endDate}T00:00:00Z`);
+      end.setUTCDate(end.getUTCDate() + 1);
+      query.where("log.created_at", "<", end.toISOString());
+    }
+    if (options.search?.trim()) {
+      const pattern = `%${options.search.trim().replace(/[\\%_]/g, "\\$&")}%`;
+      query.where(function () {
+        this.whereILike("log.description", pattern)
+          .orWhereRaw(
+            "concat_ws(' ', actor.first_name, actor.last_name) ilike ?",
+            [pattern],
+          )
+          .orWhereILike("m.name", pattern)
+          .orWhereILike("a.name", pattern);
+      });
+    }
+    const count = await query.clone().count({ total: "*" }).first();
+    let rowsQuery = query
+      .select(
+        "log.id",
+        "log.created_at as timestamp",
+        "log.description",
+        "m.name as meetName",
+        "a.name as attendeeName",
+      )
+      .select(
+        client.raw(
+          "nullif(concat_ws(' ', actor.first_name, actor.last_name), '') as \"actorName\"",
+        ),
+      )
+      .orderBy("log.created_at", "desc")
+      .orderBy("log.id", "desc");
     if (options.limit)
       rowsQuery = rowsQuery
         .limit(options.limit)

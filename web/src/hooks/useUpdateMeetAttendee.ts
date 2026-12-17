@@ -7,6 +7,8 @@ type UpdateMeetAttendeePayload = {
   meetId: string;
   attendeeId: string;
   status?: string;
+  amountDueCents?: number;
+  amountPaidCents?: number;
   paidFullAt?: string | null;
   paidDepositAt?: string | null;
   guests?: number;
@@ -21,11 +23,20 @@ export function useUpdateMeetAttendee() {
       meetId,
       attendeeId,
       status,
+      amountDueCents,
+      amountPaidCents,
       paidFullAt,
       paidDepositAt,
       guests,
     }) => {
-      const payload = { status, paidFullAt, paidDepositAt, guests };
+      const payload = {
+        status,
+        amountDueCents,
+        amountPaidCents,
+        paidFullAt,
+        paidDepositAt,
+        guests,
+      };
       Object.keys(payload).forEach(
         (key) => payload[key] === undefined && delete payload[key],
       );
@@ -45,6 +56,12 @@ export function useUpdateMeetAttendee() {
                     ...attendee,
                     ...(variables.status !== undefined
                       ? { status: variables.status }
+                      : {}),
+                    ...(variables.amountDueCents !== undefined
+                      ? { amountDueCents: variables.amountDueCents }
+                      : {}),
+                    ...(variables.amountPaidCents !== undefined
+                      ? { amountPaidCents: variables.amountPaidCents }
                       : {}),
                     ...(variables.paidFullAt !== undefined
                       ? { paidFullAt: variables.paidFullAt }
@@ -89,6 +106,9 @@ export function useUpdateMeetAttendee() {
           variables.attendeeId,
         ),
       });
+      queryClient.invalidateQueries({
+        queryKey: ["attendee-history", variables.meetId, variables.attendeeId],
+      });
     },
   });
 
@@ -97,5 +117,6 @@ export function useUpdateMeetAttendee() {
     updateMeetAttendeeAsync: mutation.mutateAsync,
     isLoading: mutation.isPending,
     error: mutation.error ? mutation.error.message : null,
+    resetUpdateMeetAttendee: mutation.reset,
   };
 }

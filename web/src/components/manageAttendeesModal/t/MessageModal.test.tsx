@@ -113,6 +113,56 @@ describe("MessageModal", () => {
     expect(notifyAttendeeAsync).not.toHaveBeenCalled();
   });
 
+  it("previews and sends a payment request using its payment link ID", async () => {
+    previewPost.mockResolvedValue({ previews: [] });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MessageModal
+          open
+          onClose={vi.fn()}
+          meet={{ id: "m1", name: "Meet" } as any}
+          attendeeIds={["a1"]}
+          attendees={[{ id: "a1", status: AttendeeStatusEnum.Confirmed }]}
+          defaultSubject="Payment requested"
+          defaultBody="Please pay using the link."
+          includeStatusUrl={false}
+          paymentId="bacbd553-0dd4-48b0-8ad5-2e62afef2337"
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    await waitFor(() =>
+      expect(previewPost).toHaveBeenCalledWith(
+        "/meets/m1/message/preview",
+        expect.objectContaining({
+          messages: [
+            expect.objectContaining({
+              paymentId: "bacbd553-0dd4-48b0-8ad5-2e62afef2337",
+              includeStatusUrl: false,
+            }),
+          ],
+        }),
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("dialog", { name: "Message preview" }),
+      ).not.toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() =>
+      expect(notifyAttendeeAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          attendeeIds: ["a1"],
+          paymentId: "bacbd553-0dd4-48b0-8ad5-2e62afef2337",
+          includeStatusUrl: false,
+        }),
+      ),
+    );
+  });
+
   it("previews each selected automatic recipient group separately", async () => {
     previewPost.mockResolvedValue({
       previews: [

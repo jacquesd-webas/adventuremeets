@@ -22,6 +22,7 @@ let mockedTemplates: Array<Record<string, any>> = [];
 let mockedCurrentOrganizationRole = "admin";
 const mockedCreateInviteAsync = vi.fn();
 const mockedUpdateOrganizationAsync = vi.fn();
+const mockedSavePaymentSettings = vi.fn();
 
 const setMatchMedia = (matches: boolean) => {
   Object.defineProperty(window, "matchMedia", {
@@ -59,6 +60,23 @@ vi.mock("../../../hooks/useUpdateOrganization", () => ({
     updateOrganizationAsync: mockedUpdateOrganizationAsync,
     isLoading: false,
     error: null,
+  }),
+}));
+
+vi.mock("../../../hooks/useOrganizationPaymentSettings", () => ({
+  useOrganizationPaymentSettings: () => ({
+    data: {
+      paymentProvider: "stitch",
+      paymentClientId: "client-id",
+      paymentBaseUrl: "https://express.stitch.money",
+      hasClientSecret: true,
+      hasWebhookSecret: true,
+    },
+    isLoading: false,
+    error: null,
+    saveSettings: mockedSavePaymentSettings,
+    isSaving: false,
+    saveError: null,
   }),
 }));
 
@@ -119,6 +137,7 @@ describe("OrganizationModal", () => {
     setMatchMedia(false);
     mockedCreateInviteAsync.mockReset();
     mockedUpdateOrganizationAsync.mockReset();
+    mockedSavePaymentSettings.mockReset();
     mockedOrganization = {
       id: "org-1",
       name: "Adventure Meets",
@@ -161,6 +180,50 @@ describe("OrganizationModal", () => {
       { id: "template-2", name: "Caving Default" },
     ];
     mockedCurrentOrganizationRole = "admin";
+  });
+
+  it("shows payment settings with PayFast disabled for admins", async () => {
+    await renderWithQueryClient(<OrganizationModal open onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Payments" }));
+    expect(
+      screen.getByRole("combobox", { name: "Payment provider" }),
+    ).toBeInTheDocument();
+    fireEvent.mouseDown(
+      screen.getByRole("combobox", { name: "Payment provider" }),
+    );
+    expect(
+      screen.getByRole("option", { name: "PayFast (coming later)" }),
+    ).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("keeps payment settings save available when Stitch fields are shown", async () => {
+    mockedSavePaymentSettings.mockResolvedValue({});
+    await renderWithQueryClient(<OrganizationModal open onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Payments" }));
+
+    const provider = screen.getByRole("combobox", { name: "Payment provider" });
+    fireEvent.mouseDown(provider);
+    fireEvent.click(screen.getByRole("option", { name: "None" }));
+    fireEvent.mouseDown(provider);
+    fireEvent.click(screen.getByRole("option", { name: "Stitch" }));
+
+    expect(screen.getByLabelText("Webhook signing secret")).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Webhook callback URL"),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Save payment settings" }),
+    );
+
+    await waitFor(() => {
+      expect(mockedSavePaymentSettings).toHaveBeenCalledWith(
+        expect.objectContaining({
+          paymentProvider: "stitch",
+          paymentClientId: "client-id",
+        }),
+      );
+    });
+    expect(screen.getByText("Payment settings saved.")).toBeInTheDocument();
   });
 
   it("renders and allows section navigation", async () => {

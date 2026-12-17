@@ -83,6 +83,7 @@ export type MeetMessageTemplateVars = {
   timeZone?: string;
   location?: string;
   statusUrl?: string;
+  paymentUrl?: string;
   includeStatusUrl?: boolean;
   isGroupedMessage?: boolean;
   organizerName?: string;

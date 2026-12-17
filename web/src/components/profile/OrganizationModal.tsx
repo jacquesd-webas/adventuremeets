@@ -24,6 +24,7 @@ import { OrganizationInvites } from "./OrganizationInvites";
 import { OrganizationPrivacy } from "./OrganizationPrivacy";
 import { OrganizationStats } from "./OrganizationStats";
 import { OrganizationWhatsApp } from "./OrganizationWhatsApp";
+import { OrganizationPayments } from "./OrganizationPayments";
 
 type OrganizationModalProps = {
   open: boolean;
@@ -45,6 +46,7 @@ type OrganizationSection =
   | "privacy"
   | "invites"
   | "whatsapp"
+  | "payments"
   | "create";
 
 export function OrganizationContent({
@@ -64,6 +66,7 @@ export function OrganizationContent({
     ...(isAdmin ? [{ key: "fields", label: "Fields" }] : []),
     ...(isAdmin ? [{ key: "defaults", label: "Defaults" }] : []),
     ...(isAdmin ? [{ key: "whatsapp", label: "WhatsApp" }] : []),
+    ...(isAdmin ? [{ key: "payments", label: "Payments" }] : []),
     { key: "stats", label: "Stats" },
     { key: "features", label: "Features" },
     { key: "create", label: "Create" },
@@ -84,6 +87,7 @@ export function OrganizationContent({
         {isAdmin ? <OrganizationFields /> : null}
         {isAdmin ? <OrganizationDefaults /> : null}
         {isAdmin ? <OrganizationWhatsApp /> : null}
+        {isAdmin ? <OrganizationPayments /> : null}
         <OrganizationStats />
         <OrganizationFeatures />
         <OrganizationCreate onGoToProfile={onOpenProfile} />
@@ -106,7 +110,16 @@ export function OrganizationContent({
           ))}
         </List>
       </Grid>
-      <Grid item xs={12} sm={8} md={9} sx={{ minHeight: 0, overflowY: "auto" }}>
+      <Grid
+        item
+        xs={12}
+        sm={8}
+        md={9}
+        sx={{
+          minHeight: 0,
+          overflowY: section === "payments" ? "hidden" : "auto",
+        }}
+      >
         {section === "organization" ? (
           <MyOrganization
             title="Theme"
@@ -116,6 +129,7 @@ export function OrganizationContent({
         {section === "fields" ? <OrganizationFields /> : null}
         {section === "defaults" ? <OrganizationDefaults /> : null}
         {section === "whatsapp" ? <OrganizationWhatsApp /> : null}
+        {section === "payments" ? <OrganizationPayments /> : null}
         {section === "stats" ? <OrganizationStats /> : null}
         {section === "features" ? <OrganizationFeatures /> : null}
         {section === "privacy" ? <OrganizationPrivacy /> : null}

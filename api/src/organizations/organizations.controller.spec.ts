@@ -24,6 +24,8 @@ describe("OrganizationsController", () => {
     updateTemplate: jest.fn(),
     deleteTemplate: jest.fn(),
     update: jest.fn(),
+    getPaymentSettings: jest.fn(),
+    updatePaymentSettings: jest.fn(),
     uploadLogo: jest.fn(),
     listInviteLinks: jest.fn(),
     createInviteLink: jest.fn(),
@@ -84,6 +86,46 @@ describe("OrganizationsController", () => {
       organizationsService,
       authService,
       auditLogService,
+    );
+  });
+
+  it("only lets organisation admins read payment settings", async () => {
+    mockTemplateRoles();
+    (organizationsService.getPaymentSettings as jest.Mock).mockResolvedValue({
+      paymentProvider: "stitch",
+      hasClientSecret: true,
+    });
+    await expect(
+      controller.getPaymentSettings("org-1", memberUser),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      controller.getPaymentSettings("org-1", adminUser),
+    ).resolves.toEqual({
+      paymentProvider: "stitch",
+      hasClientSecret: true,
+    });
+  });
+
+  it("only lets organisation admins save payment settings", async () => {
+    mockTemplateRoles();
+    const settings = {
+      paymentProvider: "stitch" as const,
+      paymentClientId: "client-id",
+    };
+    (organizationsService.updatePaymentSettings as jest.Mock).mockResolvedValue(
+      settings,
+    );
+    await expect(
+      controller.updatePaymentSettings("org-1", settings, memberUser),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      controller.updatePaymentSettings("org-1", settings, adminUser),
+    ).resolves.toEqual(settings);
+    expect(auditLogService.addRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orgId: "org-1",
+        description: "Payment gateway settings updated",
+      }),
     );
   });
 

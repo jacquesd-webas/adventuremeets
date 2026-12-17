@@ -32,6 +32,10 @@ export class PreviewMeetMessageItemDto {
   @IsOptional()
   @IsBoolean()
   sendAsGroup?: boolean;
+
+  @IsOptional()
+  @IsUUID("all")
+  paymentId?: string;
 }
 
 export class PreviewMeetMessageDto {
