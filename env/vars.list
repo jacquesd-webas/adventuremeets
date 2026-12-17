@@ -9,3 +9,4 @@ MAIL_SMTP_HELO=optional
 MAIL_DEFAULT_FROM=required
 DB_HOST=required
 MAINTENANCE_MSG=optional
+SKIP_DB_MIGRATIONS=optional
