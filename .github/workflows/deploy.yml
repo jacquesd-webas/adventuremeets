@@ -7,6 +7,9 @@ on:
         description: Deployment environment
         required: true
         default: production
+      deploy_version:
+        description: Existing image and web archive version (for rollbacks)
+        required: false
 
 jobs:
   deploy:
@@ -32,6 +35,7 @@ jobs:
       MAIL_SMTP_HELO: ${{ vars.MAIL_SMTP_HELO }}
       MAIL_DEFAULT_FROM: ${{ vars.MAIL_DEFAULT_FROM }}
       MAINTENANCE_MSG: ${{ vars.MAINTENANCE_MSG }}
+      SKIP_DB_MIGRATIONS: ${{ vars.SKIP_DB_MIGRATIONS }}
       GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       FACEBOOK_CLIENT_ID: ${{ secrets.FACEBOOK_CLIENT_ID }}
@@ -41,11 +45,17 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Prepare version
+        env:
+          REQUESTED_VERSION: ${{ inputs.deploy_version }}
         run: |
-          VERSION="${GITHUB_REF_NAME}"
+          VERSION="${REQUESTED_VERSION:-$GITHUB_REF_NAME}"
           VERSION="${VERSION#v}"
           if [ -z "$VERSION" ]; then
-            echo "Unable to determine version from ref ${GITHUB_REF}. Please trigger the workflow from the desired tag (e.g. v0.6.1)." >&2
+            echo "Unable to determine version. Choose a release tag or enter an existing image version." >&2
+            exit 1
+          fi
+          if [[ ! "$VERSION" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+            echo "Invalid deploy version: use an existing image tag such as 0.7.16." >&2
             exit 1
           fi
           echo "VERSION=$VERSION" >> $GITHUB_ENV
@@ -117,6 +127,7 @@ jobs:
         run: sh ./ci/05_create_db.sh
 
       - name: Deploy DB Migrations
+        if: env.SKIP_DB_MIGRATIONS != 'true'
         run: sh ./ci/05_deploy_db_migrations.sh
 
       - name: Deploy stack on swarm

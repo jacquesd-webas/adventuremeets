@@ -11,3 +11,4 @@ DB_HOST=required
 S3_ENDPOINT=required
 S3_REGION=required
 MAINTENANCE_MSG=optional
+SKIP_DB_MIGRATIONS=optional
