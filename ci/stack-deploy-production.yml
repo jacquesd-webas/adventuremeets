@@ -92,3 +92,4 @@ networks:
 
 volumes:
   whatsapp_sessions:
+  minio_data:
