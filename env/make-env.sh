@@ -84,6 +84,33 @@ warn_mismatch() {
   return $warning
 }
 
+print_env_assignment() {
+  name="$1"
+  value="$2"
+
+  case "$value" in
+    *'
+'*)
+      echo "Error: $name contains a newline and cannot be written to .env" >&2
+      return 1
+      ;;
+  esac
+
+  if ! printf '%s' "$value" | grep -q '[[:space:]]'; then
+    printf '%s=%s\n' "$name" "$value"
+    return
+  fi
+
+  case "$value" in
+    *"'"*)
+      escaped="$(printf '%s' "$value" |
+        sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/[$`]/\\&/g')"
+      printf '%s="%s"\n' "$name" "$escaped"
+      ;;
+    *) printf "%s='%s'\n" "$name" "$value" ;;
+  esac
+}
+
 append_list() {
   file="$1"
   while IFS= read -r raw || [ -n "$raw" ]; do
@@ -95,7 +122,7 @@ append_list() {
     if [ "$LIST_ENTRY_REQUIREMENT" = "optional" ]; then
       is_set="$(eval "printf '%s' \"\${$target+x}\"")"
       if [ "$is_set" = x ] || [ "$IS_CI" = "true" ]; then
-        printf '%s=%s\n' "$target" "$value"
+        print_env_assignment "$target" "$value"
       fi
       continue
     fi
@@ -107,7 +134,7 @@ append_list() {
         printf '#%s=%s\n' "$target" "$value"
       fi
     else
-      printf '%s=%s\n' "$target" "$value"
+      print_env_assignment "$target" "$value"
     fi
   done < "$file"
 }
