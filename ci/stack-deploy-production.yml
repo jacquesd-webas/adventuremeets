@@ -17,6 +17,8 @@ services:
     image: fringecoding/adventuremeets_api:${VERSION:-latest}
     env_file:
       - ./.env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       WHATSAPP_SERVICE_URL: http://whatsapp:3010
     ports:
@@ -30,6 +32,8 @@ services:
     image: fringecoding/adventuremeets_worker:${VERSION:-latest}
     env_file:
       - ./.env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - adventuremeets
     deploy:
