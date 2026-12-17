@@ -412,8 +412,8 @@ export class OrganizationsService {
 
       await trx("org_features").insert({
         organization_id: organizationId,
-        reporting_enabled: false,
-        branding_enabled: false,
+        reporting_enabled: true,
+        branding_enabled: true,
         domain_enabled: false,
         whatsapp_enabled: false,
         payments_enabled: false,

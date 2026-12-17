@@ -277,7 +277,7 @@ describe("MeetActionsMenu", () => {
     expect(share).not.toHaveBeenCalled();
   });
 
-  it("shows Reports for closed meets on the same day when advanced reporting is enabled", () => {
+  it("shows Report for closed meets on the same day when advanced reporting is enabled", () => {
     const now = new Date();
     const sameDayStart = new Date(
       now.getFullYear(),
@@ -296,10 +296,21 @@ describe("MeetActionsMenu", () => {
       canManageMeet: true,
     });
 
-    expect(screen.getByText("Reports")).toBeInTheDocument();
+    expect(screen.getByText("Report")).toBeInTheDocument();
   });
 
-  it("hides Reports when advanced reporting is disabled", () => {
+  it("shows Report for a closed meet before its start date", () => {
+    renderMenu({
+      statusId: MeetStatusEnum.Closed,
+      isUpcoming: true,
+      startTime: "2099-01-01T10:00:00.000Z",
+      reportingEnabled: true,
+    });
+
+    expect(screen.getByText("Report")).toBeInTheDocument();
+  });
+
+  it("hides Report when advanced reporting is disabled", () => {
     const now = new Date();
     const sameDayStart = new Date(
       now.getFullYear(),
@@ -318,7 +329,7 @@ describe("MeetActionsMenu", () => {
       canManageMeet: true,
     });
 
-    expect(screen.queryByText("Reports")).not.toBeInTheDocument();
+    expect(screen.queryByText("Report")).not.toBeInTheDocument();
   });
 
   it("can complete a closed meet when advanced reporting is disabled", () => {

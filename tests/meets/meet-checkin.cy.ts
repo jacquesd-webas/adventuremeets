@@ -78,7 +78,7 @@ describe("Meet check-in", () => {
     cy.contains("button", "Login").click();
     cy.contains("Dashboard").should("be.visible");
 
-    cy.visit("/plan");
+    cy.visitMeetsList();
     openMeetRowMenu();
     cy.contains("Attendees").click();
 
@@ -117,6 +117,7 @@ describe("Meet check-in", () => {
     cy.contains("button", "Finish Check-In").click();
     cy.wait("@finishCheckin").its("response.statusCode").should("eq", 200);
     cy.contains("Meets").should("be.visible");
+    cy.selectMeetsPageSize(50);
 
     cy.contains(meetName).scrollIntoView().click();
     cy.get('[data-testid="close-meet-details"]').should("be.visible");
@@ -131,11 +132,12 @@ describe("Meet check-in", () => {
     cy.contains(confirmedAttendees[0].name).should("be.visible");
     cy.contains("button", "Close Check-In").click();
     cy.contains("Meets").should("be.visible");
+    cy.selectMeetsPageSize(50);
 
     cy.wait(30000);
 
     openMeetRowMenu();
-    cy.contains('[role="menuitem"]', /^Reports$/).click();
+    cy.contains('[role="menuitem"]', /^Report$/).click();
 
     cy.contains("td", confirmedAttendees[0].name)
       .parent("tr")

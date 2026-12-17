@@ -203,7 +203,7 @@ describe("Create meet with template", () => {
       });
     });
 
-    cy.visit("/plan");
+    cy.visitMeetsList();
     cy.contains("button", "New meet").click();
 
     cy.get('input[placeholder="Give your meet a name"]').type(meetName);

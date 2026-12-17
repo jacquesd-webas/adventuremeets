@@ -88,8 +88,7 @@ function ListPage() {
       {
         field: "startTime",
         headerName: "When",
-        flex: 1,
-        minWidth: 160,
+        width: 145,
         valueGetter: (value) => value.row.startTime,
         renderCell: (params: GridRenderCellParams) => (
           <Stack spacing={1} direction="row" alignItems="center">
@@ -120,8 +119,7 @@ function ListPage() {
       {
         field: "status",
         headerName: "Status",
-        flex: 0.6,
-        minWidth: 140,
+        width: 120,
         sortable: true,
         headerAlign: "center",
         align: "center",
@@ -136,11 +134,11 @@ function ListPage() {
       {
         field: "actions",
         headerName: "Actions",
-        flex: 0.5,
-        minWidth: 120,
+        width: 88,
         sortable: false,
         filterable: false,
         hideable: false,
+        disableColumnMenu: true,
         headerAlign: "right",
         align: "right",
         renderCell: (params: GridRenderCellParams) =>
@@ -353,6 +351,7 @@ function ListPage() {
           onPaginationModelChange={setPaginationModel}
           pageSizeOptions={[10, 25, 50]}
           disableColumnFilter
+          disableColumnSelector
           disableRowSelectionOnClick
           onRowClick={(params) => {
             const { canManageMeet } = getMeetPermissions({

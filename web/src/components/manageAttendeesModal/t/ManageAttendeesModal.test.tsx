@@ -270,6 +270,7 @@ describe("ManageAttendeesModal", () => {
     const list = await screen.findByRole("list");
     const listItem = within(list).getByRole("button", { name: /Alex/i });
     fireEvent.click(listItem);
+    expect(screen.getByText("Payment:")).toBeInTheDocument();
     fireEvent.click(await screen.findByText("Accept"));
 
     expect(
@@ -512,38 +513,49 @@ describe("ManageAttendeesModal", () => {
     ).toBeInTheDocument();
   });
 
-  it("asks for amount due on a zero-cost Stitch meet", async () => {
-    mockMeet.organizationId = "org-1";
-    mockMeet.costCents = 0;
-    mockOrganization = { paymentProvider: "stitch" };
-    const queryClient = new QueryClient();
-    render(
-      <QueryClientProvider client={queryClient}>
-        <ManageAttendeesModal
-          open
-          onClose={onClose}
-          meetId="m1"
-          isOrganizer
-          canManageMeet
-        />
-      </QueryClientProvider>,
-    );
+  it.each([
+    { costCents: 0, paymentProvider: "stitch" },
+    { costCents: undefined, paymentProvider: undefined },
+  ])(
+    "accepts without an amount prompt when meet cost is $costCents and provider is $paymentProvider",
+    async ({ costCents, paymentProvider }) => {
+      mockMeet.costCents = costCents;
+      mockOrganization = paymentProvider ? { paymentProvider } : null;
+      updateMeetAttendeeAsync.mockResolvedValue({});
+      const queryClient = new QueryClient();
+      render(
+        <QueryClientProvider client={queryClient}>
+          <ManageAttendeesModal
+            open
+            onClose={onClose}
+            meetId="m1"
+            isOrganizer
+            canManageMeet
+          />
+        </QueryClientProvider>,
+      );
 
-    fireEvent.click(
-      within(await screen.findByRole("list")).getByRole("button", {
-        name: /Alex/i,
-      }),
-    );
-    fireEvent.click(await screen.findByText("Accept"));
+      fireEvent.click(
+        within(await screen.findByRole("list")).getByRole("button", {
+          name: /Alex/i,
+        }),
+      );
+      expect(screen.queryByText("Payment:")).not.toBeInTheDocument();
+      fireEvent.click(await screen.findByText("Accept"));
 
-    expect(
-      screen.getByRole("dialog", { name: "Confirm amount due" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("spinbutton", { name: "Amount due" })).toHaveValue(
-      0,
-    );
-    expect(updateMeetAttendeeAsync).not.toHaveBeenCalled();
-  });
+      expect(
+        screen.queryByRole("dialog", { name: "Confirm amount due" }),
+      ).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(updateMeetAttendeeAsync).toHaveBeenCalledWith({
+          meetId: "m1",
+          attendeeId: "a1",
+          status: AttendeeStatusEnum.Confirmed,
+          amountDueCents: 0,
+        });
+      });
+    },
+  );
 
   it("opens the amount due dialog above the attendee drawer on mobile", async () => {
     setMatchMedia(true);

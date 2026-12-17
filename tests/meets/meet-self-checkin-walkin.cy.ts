@@ -91,7 +91,7 @@ describe("Meet self check-in with walk-ins", () => {
     cy.contains("button", "Login").click();
     cy.contains("Dashboard").should("be.visible");
 
-    cy.visit("/plan");
+    cy.visitMeetsList();
     openMeetRowMenu();
     cy.contains("Attendees").click();
     cy.contains('[role="button"]', attendee.name).click();

@@ -29,6 +29,7 @@ type AttendeesIndemnityInfoProps = {
   needIndemnityConfirmationEmail?: boolean;
   meetId?: string | null;
   attendeeId: string;
+  meetCostCents?: number;
   amountDueCents?: number;
   amountPaidCents?: number;
   currencySymbol?: string;
@@ -60,6 +61,7 @@ export function AttendeesIndemnityInfo({
   needIndemnityConfirmationEmail = false,
   meetId,
   attendeeId,
+  meetCostCents = 0,
   amountDueCents = 0,
   amountPaidCents = 0,
   currencySymbol,
@@ -280,17 +282,21 @@ export function AttendeesIndemnityInfo({
               attendeeId={attendeeId}
               canManageMeet={canManageMeet}
             />
-            <AttendeePayments
-              meetId={meetId}
-              attendeeId={attendeeId}
-              amountDueCents={amountDueCents}
-              amountPaidCents={amountPaidCents}
-              currencySymbol={currencySymbol}
-              canManageMeet={canManageMeet}
-              attendeeEmail={attendeeEmail}
-              attendeeStatus={attendeeStatus}
-              onPaymentLinkReady={onPaymentLinkReady}
-            />
+            {(meetCostCents > 0 ||
+              amountDueCents > 0 ||
+              amountPaidCents > 0) && (
+              <AttendeePayments
+                meetId={meetId}
+                attendeeId={attendeeId}
+                amountDueCents={amountDueCents}
+                amountPaidCents={amountPaidCents}
+                currencySymbol={currencySymbol}
+                canManageMeet={canManageMeet}
+                attendeeEmail={attendeeEmail}
+                attendeeStatus={attendeeStatus}
+                onPaymentLinkReady={onPaymentLinkReady}
+              />
+            )}
           </>
         ) : null}
       </Box>

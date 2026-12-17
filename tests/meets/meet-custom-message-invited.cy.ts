@@ -60,7 +60,7 @@ describe("Custom message recipients", () => {
       allowWalkins: true,
     }).as("shareLink");
 
-    cy.visit("/plan");
+    cy.visitMeetsList();
     openMeetRowMenu();
     cy.contains('[role="menuitem"]', /^Attendees$/).click();
     cy.intercept("POST", "**/api/v1/meets/*/attendees/upload").as(
@@ -97,7 +97,7 @@ describe("Custom message recipients", () => {
       .should("eq", "S");
 
     logIn();
-    cy.visit("/plan");
+    cy.visitMeetsList();
     openMeetRowMenu();
     cy.contains('[role="menuitem"]', /^Attendees$/).click();
     cy.intercept("PATCH", "**/api/v1/meets/*/attendees/*").as("acceptAttendee");
@@ -147,7 +147,7 @@ describe("Custom message recipients", () => {
       .should("include", { signupMethod: "W", status: "checked-in" });
 
     logIn();
-    cy.visit("/plan");
+    cy.visitMeetsList();
     openMeetRowMenu();
     cy.intercept("GET", "**/api/v1/meets/*/attendees").as("attendeeList");
     cy.contains('[role="menuitem"]', /^Attendees$/).click();

@@ -152,7 +152,7 @@ describe("Meet signup with Bob including minor and guest", () => {
     cy.get('input[type="password"]').type("Password123!");
     cy.contains("button", "Login").click();
     cy.contains("Dashboard").should("be.visible");
-    cy.visit("/plan");
+    cy.visitMeetsList();
     cy.contains(meetName)
       .scrollIntoView()
       .parents('[role="row"]')

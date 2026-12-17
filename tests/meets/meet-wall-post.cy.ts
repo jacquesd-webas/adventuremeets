@@ -57,7 +57,7 @@ describe("Meet wall posting", () => {
         cy.then(() => {
           if (isClosedInPast) return;
 
-          cy.visit("/plan");
+          cy.visitMeetsList();
           cy.contains("button", "Past").click();
           cy.get("body").then(($body) => {
             if (!$body.text().includes(meetName)) {
@@ -98,7 +98,7 @@ describe("Meet wall posting", () => {
     };
 
     const moveMeetStartToNow = () => {
-      cy.visit("/plan");
+      cy.visitMeetsList();
       cy.contains("button", "Upcoming").click();
       openMeetRowMenu();
       cy.contains('[role="menuitem"]', "Edit").click();

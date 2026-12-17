@@ -450,8 +450,12 @@ export function ManageAttendeesModal({
     if (!canManageAttendees) return;
     if (!selectedAttendee) return;
     if (status === AttendeeStatusEnum.Confirmed) {
-      if (meetId && shouldSkipAmountDuePrompt(meetId)) {
-        acceptWithAmountDue(Number(meet?.costCents ?? 0), false);
+      const meetCostCents = Math.max(0, Number(meet?.costCents ?? 0) || 0);
+      if (
+        meetCostCents === 0 ||
+        (meetId && shouldSkipAmountDuePrompt(meetId))
+      ) {
+        acceptWithAmountDue(meetCostCents, false);
         return;
       }
       setAmountDueOpen(true);
@@ -809,6 +813,7 @@ export function ManageAttendeesModal({
                     }
                     meetId={meetId}
                     attendeeId={selectedAttendee.id}
+                    meetCostCents={Number(meet?.costCents ?? 0)}
                     amountDueCents={selectedAttendee.amountDueCents}
                     amountPaidCents={selectedAttendee.amountPaidCents}
                     currencySymbol={meet?.currencySymbol}
@@ -966,6 +971,7 @@ export function ManageAttendeesModal({
                   }
                   meetId={meetId}
                   attendeeId={selectedAttendee.id}
+                  meetCostCents={Number(meet?.costCents ?? 0)}
                   amountDueCents={selectedAttendee.amountDueCents}
                   amountPaidCents={selectedAttendee.amountPaidCents}
                   currencySymbol={meet?.currencySymbol}

@@ -99,7 +99,7 @@ describe("Meet messaging", () => {
     cy.contains("button", "Login").click();
     cy.contains("Dashboard").should("be.visible");
 
-    cy.visit("/plan");
+    cy.visitMeetsList();
     openMeetRowMenu();
     openAttendeesFromMenu();
 

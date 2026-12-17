@@ -377,10 +377,12 @@ describe("OrganizationsService", () => {
     organizationsBuilder.returning.mockResolvedValue([{ id: "org-9" }]);
 
     const membershipsBuilder = buildBuilder();
+    const featuresBuilder = buildBuilder();
 
     const trx = createTransaction({
       organizations: organizationsBuilder,
       user_organization_memberships: membershipsBuilder,
+      org_features: featuresBuilder,
     });
 
     const client: any = (_: string) => buildBuilder();
@@ -417,6 +419,12 @@ describe("OrganizationsService", () => {
         role: "admin",
         role_id: 2,
         status: "active",
+      }),
+    );
+    expect(featuresBuilder.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organization_id: "org-9",
+        branding_enabled: true,
       }),
     );
     expect(trx.commit).toHaveBeenCalled();

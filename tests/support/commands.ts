@@ -46,6 +46,8 @@ declare global {
     interface Chainable {
       registerWithEmail(options: RegisterWithEmailOptions): Chainable<void>;
       createMinimalMeet(options: CreateMinimalMeetOptions): Chainable<string>;
+      visitMeetsList(): Chainable<void>;
+      selectMeetsPageSize(pageSize: 50): Chainable<void>;
       openProfileModal(): Chainable<void>;
       closeProfileModal(): Chainable<void>;
       logout(): Chainable<void>;
@@ -68,6 +70,23 @@ Cypress.Commands.add(
   },
 );
 
+Cypress.Commands.add("selectMeetsPageSize", (pageSize: 50) => {
+  const selector = ".MuiDataGrid-footerContainer .MuiTablePagination-select";
+  cy.get(selector)
+    .should("be.visible")
+    .then(($select) => {
+      if ($select.text().trim() === String(pageSize)) return;
+      cy.wrap($select).click();
+      cy.contains('[role="option"]', new RegExp(`^${pageSize}$`)).click();
+    });
+  cy.get(selector).should("have.text", String(pageSize));
+});
+
+Cypress.Commands.add("visitMeetsList", () => {
+  cy.visit("/plan");
+  cy.selectMeetsPageSize(50);
+});
+
 Cypress.Commands.add(
   "createMinimalMeet",
   (options: CreateMinimalMeetOptions) => {
@@ -80,7 +99,7 @@ Cypress.Commands.add(
             options.start ?? new Date(Date.now() + 24 * 60 * 60 * 1000),
           );
 
-    cy.visit("/plan");
+    cy.visitMeetsList();
     cy.contains("button", "New meet").click();
 
     cy.get('input[placeholder="Give your meet a name"]').type(options.meetName);

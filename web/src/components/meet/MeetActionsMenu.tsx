@@ -110,9 +110,7 @@ const shouldShow = (
     case "report":
       return (
         statusId === MeetStatusEnum.Completed ||
-        (statusId === MeetStatusEnum.Closed &&
-          (!isUpcoming ||
-            isSameMeetDayOrLater({ startTime: startTime ?? undefined })))
+        statusId === MeetStatusEnum.Closed
       );
     case "preview":
       return (
@@ -460,7 +458,7 @@ export function MeetActionsMenu({
                 <ListItemIcon>
                   <AssessmentOutlinedIcon fontSize="small" />
                 </ListItemIcon>
-                <ListItemText>Reports</ListItemText>
+                <ListItemText>Report</ListItemText>
               </MenuItem>
             )}
           {shouldShow(

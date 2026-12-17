@@ -46,7 +46,7 @@ describe("Create meet flow", () => {
 
     // Create meet
 
-    cy.visit("/plan");
+    cy.visitMeetsList();
     cy.contains("button", "New meet").click();
 
     cy.get('input[placeholder="Give your meet a name"]').type(meetName);
@@ -294,7 +294,7 @@ describe("Create meet flow", () => {
     cy.contains("Calendar").should("be.visible");
     cy.contains(meetName).scrollIntoView().should("be.visible");
 
-    cy.visit("/plan");
+    cy.visitMeetsList();
     cy.contains("Meets").should("be.visible");
     cy.contains(meetName).should("be.visible");
 
