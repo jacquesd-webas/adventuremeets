@@ -13,41 +13,47 @@ const MAX_CONSECUTIVE_SKIPS = 3;
 let isRunning = false;
 let consecutiveSkips = 0;
 let lastResponseReminderRunAt = 0;
+let activeJob = "";
+let startedAt = 0;
 
-async function tick() {
+export async function tick() {
   if (isRunning) {
     consecutiveSkips += 1;
-    console.warn(
-      `Scheduler already running; skipping tick ${consecutiveSkips}/${MAX_CONSECUTIVE_SKIPS}`,
-    );
+    const message = `Scheduler still running ${activeJob} after ${Math.round((Date.now() - startedAt) / 1000)}s; skipping tick ${consecutiveSkips}/${MAX_CONSECUTIVE_SKIPS}`;
+    console.warn(message);
     if (consecutiveSkips >= MAX_CONSECUTIVE_SKIPS) {
-      throw new Error(
-        `Scheduler skipped ${consecutiveSkips} consecutive times; exiting`,
-      );
+      throw new Error(message);
     }
     return;
   }
   isRunning = true;
+  startedAt = Date.now();
   try {
     consecutiveSkips = 0;
+    activeJob = "meet scheduler";
     await runMeetScheduler();
     if (
       Date.now() - lastResponseReminderRunAt >=
       RESPONSE_REMINDER_INTERVAL_MS
     ) {
+      activeJob = "meet reminders";
       await runMeetReminderJob();
       lastResponseReminderRunAt = Date.now();
     }
   } catch (err) {
-    console.error("Meet scheduler error:", err);
+    console.error(`${activeJob} failed:`, err);
     throw err;
+  } finally {
+    isRunning = false;
+    activeJob = "";
   }
-  isRunning = false;
 }
 
-setInterval(() => {
-  tick();
-}, SCHEDULER_INTERVAL_SECONDS);
+if (require.main === module) {
+  setInterval(() => {
+    void tick();
+  }, SCHEDULER_INTERVAL_SECONDS);
 
-// kick off immediately
-tick();
+  // kick off immediately
+  void tick();
+}

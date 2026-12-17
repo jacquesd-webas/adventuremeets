@@ -23,8 +23,10 @@ function createDb(): Knex {
         process.env.DB_SSL === "true"
           ? { rejectUnauthorized: false }
           : undefined,
+      connectionTimeoutMillis: 10000,
     },
     pool: { min: 1, max: 5 },
+    acquireConnectionTimeout: 20000,
   });
 }
 
