@@ -5,10 +5,6 @@ import MeetStatusEnum from "../../../types/MeetStatusEnum";
 import { openMeetPosterPrintWindow } from "../openMeetPosterPrintWindow";
 
 vi.mock("../../../hooks/useMeetWhatsapp", () => ({
-  useMeetWhatsappConnection: () => ({
-    data: { connected: true },
-    isLoading: false,
-  }),
   useMeetWhatsappInviteLink: () => ({
     data: { url: "https://chat.whatsapp.com/InviteCode123" },
     isLoading: false,
@@ -76,6 +72,8 @@ describe("FinishStep", () => {
         setState={setState}
         errors={[]}
         meetId="meet-1"
+        whatsappEnabled
+        whatsappAvailable
       />,
     );
     fireEvent.click(
@@ -95,6 +93,8 @@ describe("FinishStep", () => {
         setState={vi.fn()}
         errors={[]}
         meetId="meet-1"
+        whatsappEnabled
+        whatsappAvailable
       />,
     );
     expect(
@@ -105,6 +105,42 @@ describe("FinishStep", () => {
         name: "Create a WhatsApp group for this meet",
       }),
     ).toBeDisabled();
+  });
+
+  it("disables group creation when WhatsApp is unavailable", () => {
+    render(
+      <FinishStep
+        state={initialState}
+        setState={vi.fn()}
+        errors={[]}
+        meetId="meet-1"
+      />,
+    );
+    expect(
+      screen.getByRole("checkbox", {
+        name: "Create a WhatsApp group for this meet",
+      }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText(/not enabled for this organisation/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows an error when the enabled connection check fails", () => {
+    render(
+      <FinishStep
+        state={initialState}
+        setState={vi.fn()}
+        errors={[]}
+        meetId="meet-1"
+        whatsappEnabled
+        whatsappConnectionError
+      />,
+    );
+    expect(
+      screen.getByText("Unable to check the organisation WhatsApp connection."),
+    ).toBeInTheDocument();
   });
 
   it("does not show the postponed warning for non-edit flow", () => {

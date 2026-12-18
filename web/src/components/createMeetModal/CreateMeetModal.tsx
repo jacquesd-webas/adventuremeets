@@ -56,7 +56,10 @@ import { writeCreateMeetPreviewRestore } from "./createMeetPreviewRestore";
 import { buildMeetQuestionFieldKey } from "../../helpers/meetQuestionFieldKey";
 import { useNavigate } from "react-router-dom";
 import { buildCreateMeetStateFromOrganizationDefaults } from "./createMeetDefaults";
-import { useCreateMeetWhatsappGroup } from "../../hooks/useMeetWhatsapp";
+import {
+  useCreateMeetWhatsappGroup,
+  useMeetWhatsappConnection,
+} from "../../hooks/useMeetWhatsapp";
 import { useSnackbar } from "notistack";
 
 type CreateMeetModalProps = {
@@ -118,6 +121,14 @@ export function CreateMeetModal({
   const { data: posterOrganization } = useFetchOrganization(
     state.organizationId || undefined,
   );
+  const whatsappEnabled = posterOrganization?.whatsappEnabled === true;
+  const {
+    data: whatsappConnection,
+    isLoading: isLoadingWhatsapp,
+    isError: whatsappConnectionError,
+  } = useMeetWhatsappConnection(meetId, open && whatsappEnabled);
+  const whatsappAvailable =
+    whatsappEnabled && whatsappConnection?.connected === true;
   const defaultTemplateId = currentOrganization?.defaultTemplateId;
   const {
     data: defaultTemplate,
@@ -630,7 +641,11 @@ export function CreateMeetModal({
             : undefined,
       });
 
-      if (state.createWhatsappGroup && !state.whatsappGroupCreated) {
+      if (
+        whatsappAvailable &&
+        state.createWhatsappGroup &&
+        !state.whatsappGroupCreated
+      ) {
         const group = await createWhatsappGroup.mutateAsync(meetId);
         if (!group.organizerAdded) {
           enqueueSnackbar(
@@ -668,7 +683,12 @@ export function CreateMeetModal({
           reconfirmAttendees: state.attendeeReconfirm,
         });
       }
-      if (meetId && state.createWhatsappGroup && !state.whatsappGroupCreated) {
+      if (
+        meetId &&
+        whatsappAvailable &&
+        state.createWhatsappGroup &&
+        !state.whatsappGroupCreated
+      ) {
         const group = await createWhatsappGroup.mutateAsync(meetId);
         if (!group.organizerAdded) {
           enqueueSnackbar(
@@ -925,6 +945,10 @@ export function CreateMeetModal({
             setState={(fn) => setState(fn)}
             organizationName={posterOrganization?.name}
             organizationLogoUrl={posterOrganization?.logoUrl}
+            whatsappEnabled={whatsappEnabled}
+            whatsappAvailable={whatsappAvailable}
+            isLoadingWhatsapp={isLoadingWhatsapp}
+            whatsappConnectionError={whatsappConnectionError}
             errors={finalErrors}
             shareCode={shareCode}
             checkinPin={checkinPin}

@@ -5,12 +5,25 @@ import { openMeetPosterPrintWindow } from "../../createMeetModal/openMeetPosterP
 
 const success = vi.fn();
 const error = vi.fn();
+let whatsappEnabled = true;
+let whatsappConnected = true;
+let whatsappConnectionError = false;
 vi.mock("../../../hooks/useNotistack", () => ({
   useNotistack: () => ({ success, error }),
 }));
 vi.mock("../../../hooks/useFetchOrganization", () => ({
   useFetchOrganization: () => ({
-    data: { name: "Summit Explorers", logoUrl: "https://example.com/logo.png" },
+    data: {
+      name: "Summit Explorers",
+      logoUrl: "https://example.com/logo.png",
+      whatsappEnabled,
+    },
+  }),
+}));
+vi.mock("../../../hooks/useMeetWhatsapp", () => ({
+  useMeetWhatsappConnection: () => ({
+    data: { connected: whatsappConnected },
+    isError: whatsappConnectionError,
   }),
 }));
 vi.mock("../../createMeetModal/openMeetPosterPrintWindow", () => ({
@@ -53,6 +66,9 @@ function setMobile(matches: boolean) {
 describe("MeetShare", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    whatsappEnabled = true;
+    whatsappConnected = true;
+    whatsappConnectionError = false;
     setMobile(false);
     Object.defineProperty(navigator, "share", {
       configurable: true,
@@ -164,5 +180,28 @@ describe("MeetShare", () => {
     render(<MeetShare open onClose={vi.fn()} meet={meet} canManageMeet />);
     fireEvent.click(screen.getByRole("button", { name: "WhatsApp" }));
     expect(screen.getByText("Composer opened")).toBeInTheDocument();
+  });
+
+  it.each([
+    [false, true],
+    [true, false],
+  ])(
+    "disables WhatsApp sharing when enabled=%s and connected=%s",
+    (enabled, connected) => {
+      whatsappEnabled = enabled;
+      whatsappConnected = connected;
+      render(<MeetShare open onClose={vi.fn()} meet={meet} canManageMeet />);
+      expect(screen.getByRole("button", { name: "WhatsApp" })).toBeDisabled();
+      expect(screen.queryByText("Composer opened")).not.toBeInTheDocument();
+    },
+  );
+
+  it("shows an error only when checking the configured connection fails", () => {
+    whatsappConnected = false;
+    whatsappConnectionError = true;
+    render(<MeetShare open onClose={vi.fn()} meet={meet} canManageMeet />);
+    expect(
+      screen.getByText("Unable to check the organisation WhatsApp connection."),
+    ).toBeInTheDocument();
   });
 });

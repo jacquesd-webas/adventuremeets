@@ -79,13 +79,22 @@ describe("MeetWhatsappController", () => {
     expect(createGroup).toHaveBeenCalledTimes(1);
   });
 
-  it("lets the organiser check whether the linked number is ready", async () => {
+  it("lets organisation members check whether the linked number is ready", async () => {
+    hasRole.mockImplementation(
+      (_user, _organizationId, role) => role === "member",
+    );
     expect(
       await controller.connection("meet-1", {
-        id: "organizer-1",
+        id: "member-1",
       } as UserProfile),
     ).toEqual({ connected: true });
     expect(connectionStatus).toHaveBeenCalledWith(meet);
+    expect(hasRole).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "member-1" }),
+      "org-1",
+      "member",
+    );
+    hasRole.mockReturnValue(false);
     await expect(
       controller.connection("meet-1", { id: "other-user" } as UserProfile),
     ).rejects.toThrow(ForbiddenException);

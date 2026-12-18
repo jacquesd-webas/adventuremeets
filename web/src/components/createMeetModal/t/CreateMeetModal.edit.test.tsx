@@ -46,11 +46,18 @@ const meetFixture = {
 };
 
 let currentMeetFixture: Record<string, any> = meetFixture;
-let mockedOrganization = {
+let mockedOrganization: {
+  id: string;
+  name: string;
+  customField1Name: string;
+  customField2Name: string;
+  whatsappEnabled?: boolean;
+} = {
   id: "org-1",
   name: "Adventure Meets",
   customField1Name: "",
   customField2Name: "Membership number",
+  whatsappEnabled: true,
 };
 
 function renderCreateMeetModal() {
@@ -218,6 +225,7 @@ describe("CreateMeetModal edit mode", () => {
       name: "Adventure Meets",
       customField1Name: "",
       customField2Name: "Membership number",
+      whatsappEnabled: true,
     };
     window.sessionStorage.clear();
   });

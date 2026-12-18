@@ -21,11 +21,14 @@ export function useMeetWhatsappInviteLink(meetId?: string | null) {
   });
 }
 
-export function useMeetWhatsappConnection(meetId?: string | null) {
+export function useMeetWhatsappConnection(
+  meetId?: string | null,
+  enabled = true,
+) {
   const api = useApi();
   return useQuery({
     queryKey: meetWhatsappQueryKeys.connection(meetId ?? ""),
-    enabled: Boolean(meetId),
+    enabled: Boolean(meetId) && enabled,
     queryFn: () =>
       api.get<{ connected: boolean }>(`/meets/${meetId}/whatsapp/connection`),
     retry: false,

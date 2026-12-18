@@ -43,7 +43,12 @@ export class MeetWhatsappController {
 
   @Get("connection")
   async connection(@Param("id") id: string, @User() user?: UserProfile) {
-    return this.whatsapp.connectionStatus(await this.authorizedMeet(id, user));
+    if (!user) throw new UnauthorizedException();
+    const meet = await this.meets.findOne(id);
+    if (!this.auth.hasRole(user, meet.organizationId!, "member")) {
+      throw new ForbiddenException("You are not a member of this organisation");
+    }
+    return this.whatsapp.connectionStatus(meet);
   }
 
   @Get("group/invite")

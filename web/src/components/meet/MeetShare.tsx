@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  Alert,
   Box,
   Button,
   Dialog,
@@ -27,6 +28,7 @@ import { useFetchOrganization } from "../../hooks/useFetchOrganization";
 import { MeetWhatsappComposer } from "./MeetWhatsappComposer";
 import { meetShareMessage } from "./meetShareMessage";
 import { MeetShareOption } from "./MeetShareOption";
+import { useMeetWhatsappConnection } from "../../hooks/useMeetWhatsapp";
 
 type MeetShareProps = {
   open: boolean;
@@ -47,6 +49,11 @@ export function MeetShare({
   const { data: organization } = useFetchOrganization(meet.organizationId, {
     enabled: open,
   });
+  const whatsappEnabled = organization?.whatsappEnabled === true;
+  const { data: whatsappConnection, isError: whatsappConnectionError } =
+    useMeetWhatsappConnection(meet.id, open && whatsappEnabled);
+  const whatsappAvailable =
+    whatsappEnabled && whatsappConnection?.connected === true;
   const [showQr, setShowQr] = useState(false);
   const [showWhatsappComposer, setShowWhatsappComposer] = useState(false);
   const shareUrl = `${window.location.origin}/share/${meet.shareCode}`;
@@ -117,13 +124,16 @@ export function MeetShare({
         <MeetShareOption
           label="WhatsApp"
           icon={<WhatsAppIcon fontSize="large" />}
-          {...(canManageMeet
-            ? { onClick: () => setShowWhatsappComposer(true) }
-            : {
-                href: whatsappUrl,
-                target: "_blank",
-                rel: "noopener noreferrer",
-              })}
+          disabled={!whatsappAvailable}
+          {...(whatsappAvailable
+            ? canManageMeet
+              ? { onClick: () => setShowWhatsappComposer(true) }
+              : {
+                  href: whatsappUrl,
+                  target: "_blank",
+                  rel: "noopener noreferrer",
+                }
+            : {})}
         />
         <MeetShareOption
           label="QR Code"
@@ -155,6 +165,11 @@ export function MeetShare({
           />
         ) : null}
       </Box>
+      {whatsappEnabled && whatsappConnectionError ? (
+        <Alert severity="error" sx={{ mt: 2 }}>
+          Unable to check the organisation WhatsApp connection.
+        </Alert>
+      ) : null}
       {showQr ? (
         <Stack alignItems="center" spacing={1} sx={{ pt: 3, pb: 1 }}>
           <Box sx={{ bgcolor: "white", p: 2 }}>
@@ -218,7 +233,7 @@ export function MeetShare({
   return (
     <>
       {shareView}
-      {showWhatsappComposer ? (
+      {showWhatsappComposer && whatsappAvailable ? (
         <MeetWhatsappComposer
           meet={meet}
           onClose={() => setShowWhatsappComposer(false)}

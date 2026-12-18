@@ -16,7 +16,6 @@ import { HelpBanner } from "./HelpBanner";
 import { getMeetDateLabel, getMeetTimeLabel } from "../../helpers/meetTime";
 import { openMeetPosterPrintWindow } from "./openMeetPosterPrintWindow";
 import Meet from "../../types/MeetModel";
-import { useMeetWhatsappConnection } from "../../hooks/useMeetWhatsapp";
 import { MeetWhatsappInviteLink } from "./MeetWhatsappInviteLink";
 
 type FinishStepProps = StepProps & {
@@ -27,6 +26,10 @@ type FinishStepProps = StepProps & {
   checkinPin?: string | null;
   isEditing?: boolean;
   onPreview?: () => void;
+  whatsappEnabled?: boolean;
+  whatsappAvailable?: boolean;
+  isLoadingWhatsapp?: boolean;
+  whatsappConnectionError?: boolean;
 };
 
 export function FinishStep({
@@ -41,14 +44,15 @@ export function FinishStep({
   disabled = false,
   isEditing = false,
   onPreview,
+  whatsappEnabled = false,
+  whatsappAvailable = false,
+  isLoadingWhatsapp = false,
+  whatsappConnectionError = false,
   isHelpEnabled = false,
   isHelpBannerDismissed = false,
   onDismissHelpBanner,
 }: FinishStepProps) {
   const [copied, setCopied] = useState(false);
-  const { data: whatsappConnection, isLoading: isLoadingWhatsapp } =
-    useMeetWhatsappConnection(meetId);
-  const whatsappConnected = whatsappConnection?.connected === true;
 
   const showPostponedWarning =
     isEditing && state.statusId === MeetStatusEnum.Postponed;
@@ -228,7 +232,10 @@ export function FinishStep({
           <FormControlLabel
             control={
               <Switch
-                checked={state.createWhatsappGroup}
+                checked={
+                  state.whatsappGroupCreated ||
+                  (whatsappAvailable && state.createWhatsappGroup)
+                }
                 onChange={(_event, checked) =>
                   setState((prev) => ({
                     ...prev,
@@ -236,7 +243,7 @@ export function FinishStep({
                   }))
                 }
                 disabled={
-                  disabled || state.whatsappGroupCreated || !whatsappConnected
+                  disabled || state.whatsappGroupCreated || !whatsappAvailable
                 }
               />
             }
@@ -245,13 +252,22 @@ export function FinishStep({
           <Typography variant="body2" color="text.secondary">
             {state.whatsappGroupCreated
               ? "The WhatsApp group has been created."
-              : whatsappConnected
+              : whatsappAvailable
                 ? "The organisation number will create the group. The organiser will be added if they use a different number."
-                : isLoadingWhatsapp
-                  ? "Checking the organisation WhatsApp connection..."
-                  : "Connect the organisation WhatsApp number to enable this option."}
+                : !whatsappEnabled
+                  ? "WhatsApp integration is not enabled for this organisation."
+                  : isLoadingWhatsapp
+                    ? "Checking the organisation WhatsApp connection..."
+                    : whatsappConnectionError
+                      ? ""
+                      : "Connect the organisation WhatsApp number to enable this option."}
           </Typography>
-          {state.whatsappGroupCreated && meetId ? (
+          {whatsappEnabled && whatsappConnectionError ? (
+            <Alert severity="error" sx={{ mt: 1 }}>
+              Unable to check the organisation WhatsApp connection.
+            </Alert>
+          ) : null}
+          {state.whatsappGroupCreated && meetId && whatsappAvailable ? (
             <MeetWhatsappInviteLink meetId={meetId} />
           ) : null}
         </Box>

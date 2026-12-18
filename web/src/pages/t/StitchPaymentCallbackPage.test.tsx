@@ -31,8 +31,8 @@ describe("StitchPaymentCallbackPage", () => {
       </MemoryRouter>,
     );
 
-    expect(useStitchPaymentLinkQuery).toHaveBeenCalledWith("payment-1");
-    expect(screen.getByText("Thank you for your payment")).toBeInTheDocument();
+    expect(useStitchPaymentLinkQuery).toHaveBeenCalledWith("payment-1", true);
+    expect(screen.getByText("Payment not yet confirmed")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "View application status" }),
     ).toHaveAttribute("href", "/meets/share-1/attendee-1");
@@ -45,6 +45,53 @@ describe("StitchPaymentCallbackPage", () => {
         <StitchPaymentCallbackPage />
       </MemoryRouter>,
     );
-    expect(useStitchPaymentLinkQuery).toHaveBeenCalledWith("payment-2");
+    expect(useStitchPaymentLinkQuery).toHaveBeenCalledWith("payment-2", true);
+  });
+
+  it("thanks the attendee only after the verified webhook marks payment paid", () => {
+    vi.mocked(useStitchPaymentLinkQuery).mockReturnValue({
+      data: {
+        meetCode: "share-1",
+        attendeeId: "attendee-1",
+        status: "paid",
+        link: null,
+      },
+    } as any);
+    render(
+      <MemoryRouter
+        initialEntries={[
+          "/payments/stitch/callback?merchantReference=payment-1",
+        ]}
+      >
+        <StitchPaymentCallbackPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Thank you for your payment")).toBeInTheDocument();
+  });
+
+  it("does not thank the attendee for a failed payment", () => {
+    vi.mocked(useStitchPaymentLinkQuery).mockReturnValue({
+      data: {
+        meetCode: "share-1",
+        attendeeId: "attendee-1",
+        status: "failed",
+        link: null,
+      },
+    } as any);
+    render(
+      <MemoryRouter
+        initialEntries={[
+          "/payments/stitch/callback?merchantReference=payment-1",
+        ]}
+      >
+        <StitchPaymentCallbackPage />
+      </MemoryRouter>,
+    );
+    expect(
+      screen.getByText("Payment could not be confirmed"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Thank you for your payment"),
+    ).not.toBeInTheDocument();
   });
 });

@@ -69,10 +69,20 @@ export class MeetWhatsappService {
 
   async connectionStatus(meet: MeetDto): Promise<{ connected: boolean }> {
     const row = await this.database
-      .getClient()("organization_config")
-      .where({ organization_id: meet.organizationId })
-      .first("whatsapp_status");
-    return { connected: row?.whatsapp_status === "connected" };
+      .getClient()("org_features as f")
+      .leftJoin(
+        "organization_config as c",
+        "c.organization_id",
+        "f.organization_id",
+      )
+      .where({ "f.organization_id": meet.organizationId })
+      .first("f.whatsapp_enabled", "c.whatsapp_status");
+    return {
+      connected:
+        row?.whatsapp_enabled === true &&
+        row?.whatsapp_status === "connected" &&
+        Boolean(process.env.WORKER_API_KEY),
+    };
   }
 
   async groupInviteLink(meet: MeetDto): Promise<{ url: string }> {

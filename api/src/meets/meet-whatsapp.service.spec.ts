@@ -15,6 +15,26 @@ describe("MeetWhatsappService", () => {
     jest.restoreAllMocks();
   });
 
+  it.each([
+    [{ whatsapp_enabled: false, whatsapp_status: "connected" }, false],
+    [{ whatsapp_enabled: true, whatsapp_status: null }, false],
+    [{ whatsapp_enabled: true, whatsapp_status: "connected" }, true],
+  ])("reports the usable connection for %p", async (row, connected) => {
+    process.env.WORKER_API_KEY = "secret";
+    const query = {
+      leftJoin: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      first: jest.fn().mockResolvedValue(row),
+    };
+    const service = new MeetWhatsappService(
+      {} as ObjectStorageService,
+      { getClient: () => () => query } as unknown as DatabaseService,
+    );
+    await expect(
+      service.connectionStatus({ organizationId: "org-1" } as MeetDto),
+    ).resolves.toEqual({ connected });
+  });
+
   it("loads the primary image from storage and sends it with the message", async () => {
     process.env.WHATSAPP_SERVICE_URL = "http://whatsapp:3010";
     process.env.WORKER_API_KEY = "secret";

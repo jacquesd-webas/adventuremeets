@@ -12,7 +12,10 @@ export const stitchPaymentQueryKeys = {
   link: (paymentId: string) => ["stitch-payment", paymentId] as const,
 };
 
-export function useStitchPaymentLinkQuery(paymentId?: string) {
+export function useStitchPaymentLinkQuery(
+  paymentId?: string,
+  pollWhilePending = false,
+) {
   const api = useApi();
   return useQuery({
     queryKey: stitchPaymentQueryKeys.link(paymentId ?? ""),
@@ -22,5 +25,8 @@ export function useStitchPaymentLinkQuery(paymentId?: string) {
       ),
     enabled: Boolean(paymentId),
     retry: false,
+    refetchInterval: pollWhilePending
+      ? (query) => (query.state.data?.status === "pending" ? 5000 : false)
+      : false,
   });
 }
