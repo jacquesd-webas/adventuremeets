@@ -14,7 +14,7 @@ export function OrganizationPayments() {
   const { currentOrganizationId } = useCurrentOrganization();
   const { data, isLoading, error, saveSettings, isSaving, saveError } =
     useOrganizationPaymentSettings(currentOrganizationId);
-  const [provider, setProvider] = useState<"stitch" | null>(null);
+  const [provider, setProvider] = useState<"stitch" | "payfast" | null>(null);
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [baseUrl, setBaseUrl] = useState("https://express.stitch.money");
@@ -23,7 +23,7 @@ export function OrganizationPayments() {
 
   useEffect(() => {
     if (!data) return;
-    setProvider(data.paymentProvider === "stitch" ? "stitch" : null);
+    setProvider(data.paymentProvider);
     setClientId(data.paymentClientId);
     setBaseUrl(data.paymentBaseUrl);
   }, [data]);
@@ -66,29 +66,41 @@ export function OrganizationPayments() {
           label="Payment provider"
           value={provider ?? ""}
           onChange={(event) => {
-            setProvider(event.target.value === "stitch" ? "stitch" : null);
+            const selected = event.target.value as "stitch" | "payfast" | "";
+            setProvider(selected || null);
+            setBaseUrl(
+              selected === "payfast"
+                ? "https://sandbox.payfast.co.za"
+                : "https://express.stitch.money",
+            );
+            setClientId("");
+            setClientSecret("");
+            setWebhookSecret("");
             setSaved(false);
           }}
         >
           <MenuItem value="">None</MenuItem>
           <MenuItem value="stitch">Stitch</MenuItem>
-          <MenuItem value="payfast" disabled>
-            PayFast (coming later)
-          </MenuItem>
+          <MenuItem value="payfast">PayFast</MenuItem>
         </TextField>
-        {provider === "stitch" ? (
+        {provider ? (
           <>
             <TextField
-              label="Client ID"
+              label={provider === "payfast" ? "Merchant ID" : "Client ID"}
               value={clientId}
+              helperText={
+                provider === "payfast"
+                  ? "The 8-digit PayFast merchant ID"
+                  : undefined
+              }
               onChange={(event) => setClientId(event.target.value)}
             />
             <TextField
-              label="Client secret"
+              label={provider === "payfast" ? "Merchant key" : "Client secret"}
               type="password"
               value={clientSecret}
               helperText={
-                data?.hasClientSecret
+                data?.paymentProvider === provider && data.hasClientSecret
                   ? "Leave blank to keep the saved secret"
                   : "Required"
               }
@@ -100,13 +112,19 @@ export function OrganizationPayments() {
               onChange={(event) => setBaseUrl(event.target.value)}
             />
             <TextField
-              label="Webhook signing secret"
+              label={
+                provider === "payfast"
+                  ? "Security passphrase"
+                  : "Webhook signing secret"
+              }
               type="password"
               value={webhookSecret}
               helperText={
-                data?.hasWebhookSecret
+                data?.paymentProvider === provider && data.hasWebhookSecret
                   ? "Leave blank to keep the saved secret"
-                  : "Enter the signing secret from Stitch to verify payment notifications"
+                  : provider === "payfast"
+                    ? "Enter the PayFast security passphrase used to sign checkout and notifications"
+                    : "Enter the signing secret from Stitch to verify payment notifications"
               }
               onChange={(event) => setWebhookSecret(event.target.value)}
             />
@@ -122,8 +140,15 @@ export function OrganizationPayments() {
           disabled={
             isSaving ||
             !data ||
-            (provider === "stitch" &&
-              (!clientId || (!data.hasClientSecret && !clientSecret)))
+            (provider &&
+              (!clientId ||
+                (provider === "payfast" && !/^\d{8}$/.test(clientId.trim())) ||
+                (!(data.paymentProvider === provider && data.hasClientSecret) &&
+                  !clientSecret) ||
+                (!(
+                  data.paymentProvider === provider && data.hasWebhookSecret
+                ) &&
+                  !webhookSecret)))
           }
           onClick={() => {
             void save().catch(() => undefined);

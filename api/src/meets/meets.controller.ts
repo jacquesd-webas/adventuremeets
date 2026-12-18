@@ -94,7 +94,7 @@ export class MeetsController {
     const frontendUrl = (
       process.env.FRONTEND_URL || "http://localhost:5173"
     ).replace(/\/+$/, "");
-    return `${frontendUrl}/payments/stitch/start/${paymentId}`;
+    return `${frontendUrl}/payments/${link.provider ?? "stitch"}/start/${paymentId}`;
   }
 
   private async getOrganizationLogoUrl(organizationId?: string | null) {

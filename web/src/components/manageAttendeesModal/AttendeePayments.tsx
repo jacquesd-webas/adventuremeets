@@ -16,6 +16,8 @@ import {
 import EditIcon from "@mui/icons-material/Edit";
 import { useUpdateMeetAttendee } from "../../hooks/useUpdateMeetAttendee";
 import { useCreateStitchPaymentLink } from "../../hooks/useCreateStitchPaymentLink";
+import { useFetchMeet } from "../../hooks/useFetchMeet";
+import { useFetchOrganization } from "../../hooks/useFetchOrganization";
 
 type AttendeePaymentsProps = {
   meetId: string;
@@ -30,6 +32,7 @@ type AttendeePaymentsProps = {
     attendeeId: string;
     paymentId: string;
     link: string;
+    provider?: "stitch" | "payfast";
   }) => void;
 };
 
@@ -67,6 +70,8 @@ export function AttendeePayments({
   const { updateMeetAttendeeAsync, isLoading, error, resetUpdateMeetAttendee } =
     useUpdateMeetAttendee();
   const paymentLink = useCreateStitchPaymentLink();
+  const { data: meet } = useFetchMeet(meetId);
+  const { data: organization } = useFetchOrganization(meet?.organizationId);
   const dueCents = parseCents(due);
   const paidCents = parseCents(paid);
   const formatAmount = (cents: number) =>
@@ -195,8 +200,17 @@ export function AttendeePayments({
                   const result = await paymentLink.mutateAsync({
                     meetId,
                     attendeeId,
+                    ...(organization?.paymentProvider === "payfast"
+                      ? { provider: "payfast" as const }
+                      : {}),
                   });
-                  onPaymentLinkReady?.({ attendeeId, ...result });
+                  onPaymentLinkReady?.({
+                    attendeeId,
+                    ...result,
+                    ...(organization?.paymentProvider === "payfast"
+                      ? { provider: "payfast" as const }
+                      : {}),
+                  });
                 } catch {
                   // Show the mutation error next to the action.
                 }

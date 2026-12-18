@@ -23,6 +23,13 @@ let mockedCurrentOrganizationRole = "admin";
 const mockedCreateInviteAsync = vi.fn();
 const mockedUpdateOrganizationAsync = vi.fn();
 const mockedSavePaymentSettings = vi.fn();
+const mockedPaymentSettings = {
+  paymentProvider: "stitch",
+  paymentClientId: "client-id",
+  paymentBaseUrl: "https://express.stitch.money",
+  hasClientSecret: true,
+  hasWebhookSecret: true,
+};
 
 const setMatchMedia = (matches: boolean) => {
   Object.defineProperty(window, "matchMedia", {
@@ -65,13 +72,7 @@ vi.mock("../../../hooks/useUpdateOrganization", () => ({
 
 vi.mock("../../../hooks/useOrganizationPaymentSettings", () => ({
   useOrganizationPaymentSettings: () => ({
-    data: {
-      paymentProvider: "stitch",
-      paymentClientId: "client-id",
-      paymentBaseUrl: "https://express.stitch.money",
-      hasClientSecret: true,
-      hasWebhookSecret: true,
-    },
+    data: mockedPaymentSettings,
     isLoading: false,
     error: null,
     saveSettings: mockedSavePaymentSettings,
@@ -182,7 +183,7 @@ describe("OrganizationModal", () => {
     mockedCurrentOrganizationRole = "admin";
   });
 
-  it("shows payment settings with PayFast disabled for admins", async () => {
+  it("shows PayFast as a payment provider for admins", async () => {
     await renderWithQueryClient(<OrganizationModal open onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Payments" }));
     expect(
@@ -191,21 +192,49 @@ describe("OrganizationModal", () => {
     fireEvent.mouseDown(
       screen.getByRole("combobox", { name: "Payment provider" }),
     );
-    expect(
-      screen.getByRole("option", { name: "PayFast (coming later)" }),
-    ).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("option", { name: "PayFast" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
+  it("saves PayFast merchant credentials and the sandbox endpoint", async () => {
+    mockedSavePaymentSettings.mockResolvedValue({});
+    await renderWithQueryClient(<OrganizationModal open onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Payments" }));
+    fireEvent.mouseDown(
+      screen.getByRole("combobox", { name: "Payment provider" }),
+    );
+    fireEvent.click(screen.getByRole("option", { name: "PayFast" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Merchant ID" }), {
+      target: { value: "10000100" },
+    });
+    fireEvent.change(screen.getByLabelText("Merchant key"), {
+      target: { value: "merchant-key" },
+    });
+    fireEvent.change(screen.getByLabelText("Security passphrase"), {
+      target: { value: "passphrase" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Save payment settings" }),
+    );
+    await waitFor(() =>
+      expect(mockedSavePaymentSettings).toHaveBeenCalledWith(
+        expect.objectContaining({
+          paymentProvider: "payfast",
+          paymentClientId: "10000100",
+          paymentClientSecret: "merchant-key",
+          paymentWebhookSecret: "passphrase",
+          paymentBaseUrl: "https://sandbox.payfast.co.za",
+        }),
+      ),
+    );
   });
 
   it("keeps payment settings save available when Stitch fields are shown", async () => {
     mockedSavePaymentSettings.mockResolvedValue({});
     await renderWithQueryClient(<OrganizationModal open onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Payments" }));
-
-    const provider = screen.getByRole("combobox", { name: "Payment provider" });
-    fireEvent.mouseDown(provider);
-    fireEvent.click(screen.getByRole("option", { name: "None" }));
-    fireEvent.mouseDown(provider);
-    fireEvent.click(screen.getByRole("option", { name: "Stitch" }));
 
     expect(screen.getByLabelText("Webhook signing secret")).toBeInTheDocument();
     expect(

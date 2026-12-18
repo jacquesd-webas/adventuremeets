@@ -5,13 +5,13 @@ import { DatabaseService } from "../database/database.service";
 export class PaymentsRepository {
   constructor(private readonly database: DatabaseService) {}
 
-  findLinkContext(merchantReference: string) {
+  findLinkContext(merchantReference: string, provider = "stitch") {
     return this.database
       .getClient()("attendee_payments as p")
       .join("meets as m", "m.id", "p.meet_id")
       .where({
         "p.merchant_reference": merchantReference,
-        "p.provider": "stitch",
+        "p.provider": provider,
       })
       .first(
         "p.attendee_id",
@@ -33,13 +33,12 @@ export class PaymentsRepository {
         id: paymentId,
         meet_id: meetId,
         attendee_id: attendeeId,
-        provider: "stitch",
         status: "pending",
       })
       .where((query) =>
         query.whereNull("expires_at").orWhere("expires_at", ">", new Date()),
       )
-      .first("payment_url");
+      .first("payment_url", "provider");
   }
 
   findAttendee(meetId: string, attendeeId: string) {
@@ -94,12 +93,12 @@ export class PaymentsRepository {
       .first();
   }
 
-  findOpenLink(attendeeId: string, amountCents: number) {
+  findOpenLink(attendeeId: string, amountCents: number, provider = "stitch") {
     return this.database
       .getClient()("attendee_payments")
       .where({
         attendee_id: attendeeId,
-        provider: "stitch",
+        provider,
         status: "pending",
         amount_cents: amountCents,
       })
@@ -111,18 +110,18 @@ export class PaymentsRepository {
       .first();
   }
 
-  async expireOldLinks(attendeeId: string) {
+  async expireOldLinks(attendeeId: string, provider = "stitch") {
     await this.database
       .getClient()("attendee_payments")
-      .where({ attendee_id: attendeeId, provider: "stitch", status: "pending" })
+      .where({ attendee_id: attendeeId, provider, status: "pending" })
       .where("expires_at", "<=", new Date())
       .update({ status: "expired", updated_at: new Date() });
   }
 
-  async supersedeOpenLinks(attendeeId: string) {
+  async supersedeOpenLinks(attendeeId: string, provider = "stitch") {
     await this.database
       .getClient()("attendee_payments")
-      .where({ attendee_id: attendeeId, provider: "stitch", status: "pending" })
+      .where({ attendee_id: attendeeId, provider, status: "pending" })
       .update({ status: "superseded", updated_at: new Date() });
   }
 
@@ -133,22 +132,25 @@ export class PaymentsRepository {
     attendeeId: string;
     amountCents: number;
     merchantReference: string;
+    provider?: "stitch" | "payfast";
   }) {
-    await this.database.getClient()("attendee_payments").insert({
-      id: input.id,
-      org_id: input.orgId,
-      meet_id: input.meetId,
-      attendee_id: input.attendeeId,
-      provider: "stitch",
-      merchant_reference: input.merchantReference,
-      amount_cents: input.amountCents,
-      status: "initiating",
-    });
+    await this.database
+      .getClient()("attendee_payments")
+      .insert({
+        id: input.id,
+        org_id: input.orgId,
+        meet_id: input.meetId,
+        attendee_id: input.attendeeId,
+        provider: input.provider ?? "stitch",
+        merchant_reference: input.merchantReference,
+        amount_cents: input.amountCents,
+        status: "initiating",
+      });
   }
 
   async markLinkPending(
     id: string,
-    link: { linkId: string; url: string; expiresAt: string },
+    link: { linkId: string; url: string; expiresAt?: string | null },
   ) {
     await this.database
       .getClient()("attendee_payments")
@@ -169,11 +171,11 @@ export class PaymentsRepository {
     });
   }
 
-  findLinkWithSecret(linkId: string) {
+  findLinkWithSecret(linkId: string, provider = "stitch") {
     return this.database
       .getClient()("attendee_payments as p")
       .join("organizations as o", "o.id", "p.org_id")
-      .where({ "p.provider_link_id": linkId, "p.provider": "stitch" })
+      .where({ "p.provider_link_id": linkId, "p.provider": provider })
       .select(
         "p.id",
         "p.org_id",
@@ -183,6 +185,71 @@ export class PaymentsRepository {
         "o.payment_webhook_secret",
       )
       .first();
+  }
+
+  findPayfastNotificationContext(reference: string) {
+    return this.database
+      .getClient()("attendee_payments as p")
+      .join("organizations as o", "o.id", "p.org_id")
+      .where({ "p.merchant_reference": reference, "p.provider": "payfast" })
+      .first(
+        "p.id",
+        "p.org_id",
+        "p.meet_id",
+        "p.attendee_id",
+        "p.merchant_reference",
+        "p.amount_cents",
+        "o.payment_client_id",
+        "o.payment_baseurl",
+        "o.payment_webhook_secret",
+      );
+  }
+
+  findPayfastCheckout(id: string) {
+    return this.database
+      .getClient()("attendee_payments as p")
+      .join("organizations as o", "o.id", "p.org_id")
+      .join("meets as m", "m.id", "p.meet_id")
+      .where({ "p.id": id, "p.provider": "payfast" })
+      .first(
+        "p.id",
+        "p.status",
+        "p.amount_cents",
+        "p.merchant_reference",
+        "p.expires_at",
+        "m.name as meet_name",
+        "o.payment_provider",
+        "o.payment_client_id",
+        "o.payment_client_secret",
+        "o.payment_webhook_secret",
+        "o.payment_baseurl",
+      );
+  }
+
+  async markPayfastUnsuccessful(
+    reference: string,
+    status: "failed" | "cancelled",
+    paymentId: string,
+  ) {
+    await this.database.getClient().transaction(async (trx) => {
+      const payment = await trx("attendee_payments")
+        .where({ merchant_reference: reference, provider: "payfast" })
+        .forUpdate()
+        .first("id", "status", "org_id", "meet_id", "attendee_id");
+      if (!payment || payment.status === "paid" || payment.status === status)
+        return;
+      await trx("attendee_payments").where({ id: payment.id }).update({
+        status,
+        provider_payment_id: paymentId,
+        updated_at: new Date(),
+      });
+      await trx("audit_log").insert({
+        org_id: payment.org_id,
+        meet_id: payment.meet_id,
+        attendee_id: payment.attendee_id,
+        description: `PayFast payment ${paymentId} ${status} (reference ${reference})`,
+      });
+    });
   }
 
   async recordVerifiedCallback(
@@ -195,6 +262,7 @@ export class PaymentsRepository {
     webhookId: string,
     paymentId: string,
     amountCents: number,
+    provider = "Stitch",
   ) {
     await this.database
       .getClient()("audit_log")
@@ -202,7 +270,7 @@ export class PaymentsRepository {
         org_id: link.org_id,
         meet_id: link.meet_id,
         attendee_id: link.attendee_id,
-        description: `Verified Stitch callback ${webhookId}: payment ${paymentId}, ${amountCents} cents (reference ${link.merchant_reference})`,
+        description: `Verified ${provider} callback ${webhookId}: payment ${paymentId}, ${amountCents} cents (reference ${link.merchant_reference})`,
       });
   }
 
@@ -211,10 +279,11 @@ export class PaymentsRepository {
     paymentId: string,
     amountCents: number,
     webhookId: string,
+    provider = "stitch",
   ) {
     return this.database.getClient().transaction(async (trx) => {
       const payment = await trx("attendee_payments")
-        .where({ provider_link_id: linkId, provider: "stitch" })
+        .where({ provider_link_id: linkId, provider })
         .forUpdate()
         .first();
       if (!payment) return "missing" as const;
@@ -269,7 +338,7 @@ export class PaymentsRepository {
         org_id: payment.org_id,
         attendee_id: payment.attendee_id,
         meet_id: payment.meet_id,
-        description: `Stitch payment ${paymentId} applied: ${amountCents} cents; total paid ${paid} of ${due} cents (reference ${payment.merchant_reference}, webhook ${webhookId})`,
+        description: `${provider === "payfast" ? "PayFast" : "Stitch"} payment ${paymentId} applied: ${amountCents} cents; total paid ${paid} of ${due} cents (reference ${payment.merchant_reference}, webhook ${webhookId})`,
       });
       return "applied" as const;
     });

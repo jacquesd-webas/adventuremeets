@@ -667,10 +667,12 @@ export function ManageAttendeesModal({
   const handlePaymentLinkReady = ({
     attendeeId,
     paymentId,
+    provider = "stitch",
   }: {
     attendeeId: string;
     paymentId: string;
     link: string;
+    provider?: "stitch" | "payfast";
   }) => {
     const attendee = attendees.find((item) => item.id === attendeeId);
     if (!attendee || !meet) return;
@@ -680,7 +682,7 @@ export function ManageAttendeesModal({
         Number(attendee.amountPaidCents ?? 0),
     );
     const amount = `${meet.currencySymbol ?? "R"}${(outstandingCents / 100).toFixed(2)}`;
-    const checkoutUrl = `${window.location.origin}/payments/stitch/start/${encodeURIComponent(paymentId)}`;
+    const checkoutUrl = `${window.location.origin}/payments/${provider}/start/${encodeURIComponent(paymentId)}`;
     openMessageModal({
       attendeeIds: [attendeeId],
       defaultSubject: `Payment requested for ${meet.name}`,

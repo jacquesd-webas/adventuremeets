@@ -906,30 +906,37 @@ export class OrganizationsService {
     return {
       paymentProvider: row.payment_provider ?? null,
       paymentClientId: row.payment_client_id ?? "",
-      paymentBaseUrl: row.payment_baseurl ?? "https://express.stitch.money",
+      paymentBaseUrl:
+        row.payment_baseurl ??
+        (row.payment_provider === "payfast"
+          ? "https://sandbox.payfast.co.za"
+          : "https://express.stitch.money"),
       hasClientSecret: Boolean(row.payment_client_secret),
       hasWebhookSecret: Boolean(row.payment_webhook_secret),
     };
   }
 
   async updatePaymentSettings(id: string, dto: UpdatePaymentSettingsDto) {
-    if (dto.paymentProvider === "payfast") {
-      throw new BadRequestException("PayFast is not supported yet");
-    }
     if (dto.paymentBaseUrl) {
       const url = new URL(dto.paymentBaseUrl);
+      const provider =
+        dto.paymentProvider ??
+        (await this.getPaymentSettings(id)).paymentProvider;
+      const allowedHosts =
+        provider === "payfast"
+          ? ["www.payfast.co.za", "sandbox.payfast.co.za"]
+          : ["express.stitch.money"];
       if (
         url.protocol !== "https:" ||
-        url.hostname !== "express.stitch.money" ||
+        !allowedHosts.includes(url.hostname) ||
+        url.port ||
         url.username ||
         url.password ||
         url.search ||
         url.hash ||
         url.pathname !== "/"
       ) {
-        throw new BadRequestException(
-          "Stitch base URL must be https://express.stitch.money",
-        );
+        throw new BadRequestException("Invalid payment provider base URL");
       }
     }
     const updates: Record<string, unknown> = {
@@ -949,7 +956,8 @@ export class OrganizationsService {
       const count = await trx("organizations").where({ id }).update(updates);
       if (!count) throw new NotFoundException("Organization not found");
       if (dto.paymentProvider !== undefined) {
-        const enabled = dto.paymentProvider === "stitch";
+        const enabled =
+          dto.paymentProvider === "stitch" || dto.paymentProvider === "payfast";
         await trx("org_features")
           .insert({ organization_id: id, payments_enabled: enabled })
           .onConflict("organization_id")

@@ -33,6 +33,12 @@ const StitchPaymentStartPage = lazy(
 const StitchPaymentCallbackPage = lazy(
   () => import("./pages/StitchPaymentCallbackPage"),
 );
+const PayfastPaymentStartPage = lazy(
+  () => import("./pages/PayfastPaymentStartPage"),
+);
+const PayfastPaymentCallbackPage = lazy(
+  () => import("./pages/PayfastPaymentCallbackPage"),
+);
 
 function withPageLoader(element: ReactNode) {
   return <Suspense fallback={<FullPageSpinner />}>{element}</Suspense>;
@@ -99,6 +105,14 @@ function App() {
       <Route
         path="/payments/stitch/callback"
         element={withPageLoader(<StitchPaymentCallbackPage />)}
+      />
+      <Route
+        path="/payments/payfast/start/:paymentId"
+        element={withPageLoader(<PayfastPaymentStartPage />)}
+      />
+      <Route
+        path="/payments/payfast/callback"
+        element={withPageLoader(<PayfastPaymentCallbackPage />)}
       />
       <Route
         path="/meets/:code"

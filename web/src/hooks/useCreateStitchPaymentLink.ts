@@ -5,9 +5,13 @@ export function useCreateStitchPaymentLink() {
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { meetId: string; attendeeId: string }) =>
+    mutationFn: (input: {
+      meetId: string;
+      attendeeId: string;
+      provider?: "stitch" | "payfast";
+    }) =>
       api.post<{ paymentId: string; link: string; expiresAt: string | null }>(
-        "/payments/stitch/links",
+        `/payments/${input.provider ?? "stitch"}/links`,
         input,
       ),
     onSuccess: (_result, input) => {

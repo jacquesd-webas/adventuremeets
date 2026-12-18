@@ -4,6 +4,7 @@ import { AttendeePayments } from "../AttendeePayments";
 const updateMeetAttendeeAsync = vi.fn();
 const resetUpdateMeetAttendee = vi.fn();
 const createPaymentLinkAsync = vi.fn();
+let paymentProvider: "stitch" | "payfast" = "stitch";
 
 vi.mock("../../../hooks/useUpdateMeetAttendee", () => ({
   useUpdateMeetAttendee: () => ({
@@ -23,11 +24,20 @@ vi.mock("../../../hooks/useCreateStitchPaymentLink", () => ({
   }),
 }));
 
+vi.mock("../../../hooks/useFetchMeet", () => ({
+  useFetchMeet: () => ({ data: { organizationId: "org-1" } }),
+}));
+
+vi.mock("../../../hooks/useFetchOrganization", () => ({
+  useFetchOrganization: () => ({ data: { paymentProvider } }),
+}));
+
 describe("AttendeePayments", () => {
   beforeEach(() => {
     updateMeetAttendeeAsync.mockReset();
     resetUpdateMeetAttendee.mockReset();
     createPaymentLinkAsync.mockReset();
+    paymentProvider = "stitch";
   });
 
   it("puts PAYMENT LINK after the badge and opens the message flow", async () => {
@@ -59,6 +69,38 @@ describe("AttendeePayments", () => {
         paymentId: "payment-1",
         link: "https://express.stitch.money/pay",
       }),
+    );
+  });
+
+  it("creates a PayFast link when the organisation uses PayFast", async () => {
+    paymentProvider = "payfast";
+    createPaymentLinkAsync.mockResolvedValue({
+      paymentId: "payment-1",
+      link: "https://app.example.com/payments/payfast/start/payment-1",
+    });
+    const onPaymentLinkReady = vi.fn();
+    render(
+      <AttendeePayments
+        meetId="meet-1"
+        attendeeId="attendee-1"
+        attendeeEmail="alex@example.com"
+        attendeeStatus="confirmed"
+        amountDueCents={10000}
+        amountPaidCents={0}
+        canManageMeet
+        onPaymentLinkReady={onPaymentLinkReady}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "PAYMENT LINK" }));
+    await waitFor(() =>
+      expect(createPaymentLinkAsync).toHaveBeenCalledWith({
+        meetId: "meet-1",
+        attendeeId: "attendee-1",
+        provider: "payfast",
+      }),
+    );
+    expect(onPaymentLinkReady).toHaveBeenCalledWith(
+      expect.objectContaining({ provider: "payfast" }),
     );
   });
 

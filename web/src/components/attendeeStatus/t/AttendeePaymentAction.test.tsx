@@ -34,6 +34,18 @@ describe("AttendeePaymentAction", () => {
     });
   });
 
+  it("requests a PayFast checkout when the organisation uses PayFast", () => {
+    render(<AttendeePaymentAction {...props} paymentProvider="payfast" />);
+    fireEvent.click(screen.getByRole("button", { name: "PAY NOW" }));
+    expect(
+      useCreateAttendeeStitchPaymentLink().mutateAsync,
+    ).toHaveBeenCalledWith({
+      meetCode: "share-1",
+      attendeeId: "attendee-1",
+      provider: "payfast",
+    });
+  });
+
   it("shows no separate payment indication when paid or nothing is due", () => {
     const { rerender } = render(
       <AttendeePaymentAction {...props} amountPaidCents={10000} />,

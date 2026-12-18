@@ -9,12 +9,14 @@ export function useCreateAttendeeStitchPaymentLink() {
     mutationFn: ({
       meetCode,
       attendeeId,
+      provider = "stitch",
     }: {
       meetCode: string;
       attendeeId: string;
+      provider?: "stitch" | "payfast";
     }) =>
       api.post<{ paymentId: string; link: string; expiresAt: string | null }>(
-        `/payments/stitch/links/${encodeURIComponent(meetCode)}/${encodeURIComponent(attendeeId)}`,
+        `/payments/${provider}/links/${encodeURIComponent(meetCode)}/${encodeURIComponent(attendeeId)}`,
       ),
     onSuccess: (_result, { attendeeId }) => {
       queryClient.invalidateQueries({

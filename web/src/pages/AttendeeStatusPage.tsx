@@ -195,6 +195,7 @@ export default function AttendeeStatusPage() {
                 attendeeStatus={attendeeStatusData?.attendee.status}
                 amountDueCents={attendeeStatusData?.attendee.amountDueCents}
                 amountPaidCents={attendeeStatusData?.attendee.amountPaidCents}
+                paymentProvider={organization?.paymentProvider}
               />
             )}
             {shouldShowMeetWall &&
@@ -212,6 +213,7 @@ export default function AttendeeStatusPage() {
                   amountPaidCents={
                     attendeeStatusData.attendee.amountPaidCents ?? 0
                   }
+                  paymentProvider={organization?.paymentProvider}
                 />
               )}
           </Stack>

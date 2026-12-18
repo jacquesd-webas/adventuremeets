@@ -7,6 +7,7 @@ type AttendeePaymentActionProps = {
   amountDueCents: number;
   amountPaidCents: number;
   inStatusBox?: boolean;
+  paymentProvider?: "stitch" | "payfast" | null;
 };
 
 export function AttendeePaymentAction({
@@ -15,6 +16,7 @@ export function AttendeePaymentAction({
   amountDueCents,
   amountPaidCents,
   inStatusBox = false,
+  paymentProvider = "stitch",
 }: AttendeePaymentActionProps) {
   const paymentLink = useCreateAttendeeStitchPaymentLink();
   const outstandingCents = Math.max(0, amountDueCents - amountPaidCents);
@@ -34,9 +36,12 @@ export function AttendeePaymentAction({
             const result = await paymentLink.mutateAsync({
               meetCode,
               attendeeId,
+              ...(paymentProvider === "payfast"
+                ? { provider: "payfast" as const }
+                : {}),
             });
             window.location.assign(
-              `/payments/stitch/start/${encodeURIComponent(result.paymentId)}`,
+              `/payments/${paymentProvider ?? "stitch"}/start/${encodeURIComponent(result.paymentId)}`,
             );
           } catch {
             // The mutation error is shown below.

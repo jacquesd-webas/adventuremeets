@@ -565,9 +565,12 @@ export class AttendeesController {
       const settings = await this.organizationsService.getPaymentSettings(
         meet.organizationId,
       );
-      if (settings.paymentProvider === "stitch") {
+      if (
+        settings.paymentProvider === "stitch" ||
+        settings.paymentProvider === "payfast"
+      ) {
         throw new BadRequestException(
-          "Stitch payment status is updated from verified callbacks",
+          "Payment status is updated from verified provider notifications",
         );
       }
     }

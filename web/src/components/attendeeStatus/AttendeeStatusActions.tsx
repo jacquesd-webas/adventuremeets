@@ -25,6 +25,7 @@ type AttendeeStatusActionsProps = {
   attendeeStatus?: AttendeeStatusEnum | null;
   amountDueCents?: number;
   amountPaidCents?: number;
+  paymentProvider?: "stitch" | "payfast" | null;
 };
 
 export function AttendeeStatusActions({
@@ -34,6 +35,7 @@ export function AttendeeStatusActions({
   attendeeStatus,
   amountDueCents = 0,
   amountPaidCents = 0,
+  paymentProvider,
 }: AttendeeStatusActionsProps) {
   const wording = getMeetResponseWording(Boolean(meet.autoPlacement));
   const navigate = useNavigate();
@@ -62,6 +64,7 @@ export function AttendeeStatusActions({
         attendeeId={attendeeId}
         amountDueCents={amountDueCents}
         amountPaidCents={amountPaidCents}
+        paymentProvider={paymentProvider}
         inStatusBox
       />
     ) : null;

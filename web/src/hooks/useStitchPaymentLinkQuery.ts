@@ -9,19 +9,21 @@ export type StitchPaymentLinkContext = {
 };
 
 export const stitchPaymentQueryKeys = {
-  link: (paymentId: string) => ["stitch-payment", paymentId] as const,
+  link: (paymentId: string, provider: "stitch" | "payfast" = "stitch") =>
+    [provider, "payment", paymentId] as const,
 };
 
 export function useStitchPaymentLinkQuery(
   paymentId?: string,
   pollWhilePending = false,
+  provider: "stitch" | "payfast" = "stitch",
 ) {
   const api = useApi();
   return useQuery({
-    queryKey: stitchPaymentQueryKeys.link(paymentId ?? ""),
+    queryKey: stitchPaymentQueryKeys.link(paymentId ?? "", provider),
     queryFn: () =>
       api.get<StitchPaymentLinkContext>(
-        `/payments/stitch/links/${encodeURIComponent(paymentId!)}`,
+        `/payments/${provider}/links/${encodeURIComponent(paymentId!)}`,
       ),
     enabled: Boolean(paymentId),
     retry: false,

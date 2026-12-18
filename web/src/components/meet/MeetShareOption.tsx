@@ -25,7 +25,10 @@ export function MeetShareOption({
   return (
     <Card
       variant="outlined"
-      sx={{ borderColor: selected ? "primary.main" : "divider" }}
+      sx={{
+        borderColor: selected ? "primary.main" : "divider",
+        bgcolor: disabled ? "action.disabledBackground" : undefined,
+      }}
     >
       <CardActionArea
         href={href}
@@ -44,8 +47,20 @@ export function MeetShareOption({
           gap: 1,
         }}
       >
-        <Box sx={{ color: "primary.main", display: "flex" }}>{icon}</Box>
-        <Typography variant="body2" fontWeight={600} textAlign="center">
+        <Box
+          sx={{
+            color: disabled ? "text.disabled" : "primary.main",
+            display: "flex",
+          }}
+        >
+          {icon}
+        </Box>
+        <Typography
+          variant="body2"
+          fontWeight={600}
+          textAlign="center"
+          color={disabled ? "text.disabled" : "text.primary"}
+        >
           {label}
         </Typography>
       </CardActionArea>

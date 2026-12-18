@@ -140,6 +140,51 @@ describe("OrganizationsService", () => {
     );
   });
 
+  it("accepts PayFast settings and enables payments", async () => {
+    const organizationBuilder = {
+      where: jest.fn().mockReturnThis(),
+      update: jest.fn().mockResolvedValue(1),
+      select: jest.fn().mockReturnThis(),
+      first: jest.fn().mockResolvedValue({
+        payment_provider: "payfast",
+        payment_client_id: "10000100",
+        payment_baseurl: "https://sandbox.payfast.co.za",
+        payment_client_secret: "merchant-key",
+        payment_webhook_secret: "passphrase",
+      }),
+    };
+    const featuresBuilder = {
+      insert: jest.fn().mockReturnThis(),
+      onConflict: jest.fn().mockReturnThis(),
+      merge: jest.fn().mockResolvedValue(1),
+    };
+    const client: any = (table: string) =>
+      table === "organizations" ? organizationBuilder : featuresBuilder;
+    client.transaction = (callback: (trx: any) => Promise<unknown>) =>
+      callback(client);
+    const service = new OrganizationsService(
+      { getClient: () => client } as unknown as DatabaseService,
+      emailService,
+      objectStorageService,
+    );
+
+    await expect(
+      service.updatePaymentSettings("org-1", {
+        paymentProvider: "payfast",
+        paymentClientId: "10000100",
+        paymentClientSecret: "merchant-key",
+        paymentBaseUrl: "https://sandbox.payfast.co.za",
+        paymentWebhookSecret: "passphrase",
+      }),
+    ).resolves.toMatchObject({
+      paymentProvider: "payfast",
+      hasWebhookSecret: true,
+    });
+    expect(featuresBuilder.merge).toHaveBeenCalledWith(
+      expect.objectContaining({ payments_enabled: true }),
+    );
+  });
+
   it("reads the organisation's named report fields", async () => {
     const organizationsBuilder = buildBuilder();
     organizationsBuilder.first.mockResolvedValue({

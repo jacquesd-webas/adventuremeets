@@ -11,7 +11,7 @@ export type OrganizationPaymentSettings = {
 };
 
 export type UpdatePaymentSettings = {
-  paymentProvider: "stitch" | null;
+  paymentProvider: "stitch" | "payfast" | null;
   paymentClientId: string;
   paymentClientSecret?: string;
   paymentBaseUrl: string;
