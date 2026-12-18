@@ -27,6 +27,9 @@ services:
       - adventuremeets
     deploy:
       replicas: 2
+      update_config:
+        parallelism: 1
+        order: start-first
 
   worker:
     image: fringecoding/adventuremeets_worker:${VERSION:-latest}
