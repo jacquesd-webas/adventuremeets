@@ -5,6 +5,7 @@ import AttendeeStatusEnum from "../../types/AttendeeStatusEnum";
 type AttendeeStatusAlertProps = {
   status?: string | null;
   paymentRequired?: boolean;
+  paymentPaid?: boolean;
   actionComponent?: ReactNode;
 };
 
@@ -25,15 +26,18 @@ const statusMeta: Record<
 export function AttendeeStatusAlert({
   status,
   paymentRequired = false,
+  paymentPaid = false,
   actionComponent,
 }: AttendeeStatusAlertProps) {
-  const meta =
-    status === AttendeeStatusEnum.Confirmed && paymentRequired
-      ? { label: "Confirmed - Payment required", severity: "info" as const }
-      : statusMeta[status || AttendeeStatusEnum.Pending] || {
-          label: status || "Pending",
-          severity: "info" as const,
-        };
+  let meta = statusMeta[status || AttendeeStatusEnum.Pending] || {
+    label: status || "Pending",
+    severity: "info" as const,
+  };
+  if (status === AttendeeStatusEnum.Confirmed && paymentRequired) {
+    meta = { label: "Confirmed - Payment required", severity: "info" };
+  } else if (status === AttendeeStatusEnum.Confirmed && paymentPaid) {
+    meta = { label: "Confirmed - Paid", severity: "success" };
+  }
 
   if (!status) return null;
 

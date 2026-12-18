@@ -34,11 +34,11 @@ describe("AttendeePaymentAction", () => {
     });
   });
 
-  it("shows Paid when the full amount is covered or nothing is due", () => {
+  it("shows no separate payment indication when paid or nothing is due", () => {
     const { rerender } = render(
       <AttendeePaymentAction {...props} amountPaidCents={10000} />,
     );
-    expect(screen.getByText("Paid")).toBeInTheDocument();
+    expect(screen.queryByText("Paid")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "PAY NOW" }),
     ).not.toBeInTheDocument();
@@ -49,7 +49,7 @@ describe("AttendeePaymentAction", () => {
         amountPaidCents={0}
       />,
     );
-    expect(screen.getByText("Paid")).toBeInTheDocument();
+    expect(screen.queryByText("Paid")).not.toBeInTheDocument();
   });
 
   it("shows link creation errors", () => {

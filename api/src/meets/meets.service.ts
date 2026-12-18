@@ -2314,8 +2314,9 @@ export class MeetsService {
         }
         if (paymentAdjustment) {
           const meet = await trx("meets")
-            .where({ id: meetId })
-            .first("organization_id");
+            .leftJoin("currencies as c", "c.id", "meets.currency_id")
+            .where({ "meets.id": meetId })
+            .first("meets.organization_id", "c.code as currency_code");
           const user = options?.paymentAdjustmentUserId
             ? await trx("users")
                 .where({ id: options.paymentAdjustmentUserId })
@@ -2324,6 +2325,8 @@ export class MeetsService {
           const actor =
             [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
             "User";
+          const formatAmount = (cents: number) =>
+            `${meet.currency_code} ${(cents / 100).toFixed(2)}`;
           const paidDifference =
             paymentAdjustment.paid - paymentAdjustment.previousPaid;
           if (paidDifference !== 0) {
@@ -2347,8 +2350,8 @@ export class MeetsService {
             attendee_id: attendeeId,
             meet_id: meetId,
             description:
-              `${actor} manually changed payment: due ${paymentAdjustment.previousDue} to ${paymentAdjustment.due} cents, ` +
-              `paid ${paymentAdjustment.previousPaid} to ${paymentAdjustment.paid} cents`,
+              `${actor} manually changed payment: due ${formatAmount(paymentAdjustment.previousDue)} to ${formatAmount(paymentAdjustment.due)}, ` +
+              `paid ${formatAmount(paymentAdjustment.previousPaid)} to ${formatAmount(paymentAdjustment.paid)}`,
           });
         }
         if (dto.metaValues) {

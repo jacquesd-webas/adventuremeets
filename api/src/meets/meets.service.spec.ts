@@ -1578,7 +1578,10 @@ describe("MeetsService", () => {
     const paymentBuilder = buildBuilder();
     paymentBuilder.first.mockResolvedValue({ id: "payment-1" });
     const meetBuilder = buildBuilder();
-    meetBuilder.first.mockResolvedValue({ organization_id: "org-1" });
+    meetBuilder.first.mockResolvedValue({
+      organization_id: "org-1",
+      currency_code: "ZAR",
+    });
     const auditBuilder = buildBuilder();
     const client: any = (table: string) => {
       if (table === "meet_attendees") return attendeeBuilder;
@@ -1605,82 +1608,97 @@ describe("MeetsService", () => {
     expect(auditBuilder.insert).toHaveBeenCalled();
   });
 
-  it("adjusts attendee payment amounts and timestamps with an audit record", async () => {
-    const attendeeBuilder = buildBuilder();
-    attendeeBuilder.first.mockResolvedValue({
-      amount_due_cents: 10000,
-      amount_paid_cents: 0,
-      paid_full_at: null,
-      paid_deposit_at: null,
-    });
-    attendeeBuilder.update.mockResolvedValue([
-      {
-        id: "attendee-1",
-        meet_id: "meet-1",
+  it.each(["ZAR", "USD"])(
+    "adjusts attendee payments and writes amounts in %s to the audit record",
+    async (currencyCode) => {
+      const attendeeBuilder = buildBuilder();
+      attendeeBuilder.first.mockResolvedValue({
         amount_due_cents: 10000,
-        amount_paid_cents: 5000,
-      },
-    ]);
-    const paymentBuilder = buildBuilder();
-    paymentBuilder.first.mockResolvedValue(null);
-    const meetBuilder = buildBuilder();
-    meetBuilder.first.mockResolvedValue({ organization_id: "org-1" });
-    const userBuilder = buildBuilder();
-    userBuilder.first.mockResolvedValue({
-      first_name: "Jane",
-      last_name: "Smith",
-    });
-    const auditBuilder = buildBuilder();
-    const client: any = (table: string) => {
-      if (table === "meet_attendees") return attendeeBuilder;
-      if (table === "attendee_payments") return paymentBuilder;
-      if (table === "meets") return meetBuilder;
-      if (table === "users") return userBuilder;
-      if (table === "audit_log") return auditBuilder;
-      return buildBuilder();
-    };
-    client.transaction = jest.fn(async (callback: any) => callback(client));
-    const service = new MeetsService(
-      { getClient: () => client } as unknown as DatabaseService,
-      {} as ObjectStorageService,
-    );
-
-    await service.updateAttendee(
-      "meet-1",
-      "attendee-1",
-      { amountDueCents: 10000, amountPaidCents: 5000 },
-      { paymentAdjustmentUserId: "user-1" },
-    );
-    expect(attendeeBuilder.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        amount_due_cents: 10000,
-        amount_paid_cents: 5000,
-        paid_deposit_at: expect.any(Date),
+        amount_paid_cents: 0,
         paid_full_at: null,
-      }),
-      ["*"],
-    );
-    expect(auditBuilder.insert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        org_id: "org-1",
-        user_id: "user-1",
-        description: expect.stringContaining(
-          "Jane Smith manually changed payment",
-        ),
-      }),
-    );
-    expect(auditBuilder.insert.mock.calls[0][0].description).toContain(
-      "paid 0 to 5000 cents",
-    );
-    expect(paymentBuilder.insert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        provider: "manual",
-        created_by_user_id: "user-1",
-        amount_cents: 5000,
-        status: "paid",
-      }),
-    );
-  });
+        paid_deposit_at: null,
+      });
+      attendeeBuilder.update.mockResolvedValue([
+        {
+          id: "attendee-1",
+          meet_id: "meet-1",
+          amount_due_cents: 10000,
+          amount_paid_cents: 5000,
+        },
+      ]);
+      const paymentBuilder = buildBuilder();
+      paymentBuilder.first.mockResolvedValue(null);
+      const meetBuilder = buildBuilder();
+      meetBuilder.first.mockResolvedValue({
+        organization_id: "org-1",
+        currency_code: currencyCode,
+      });
+      const userBuilder = buildBuilder();
+      userBuilder.first.mockResolvedValue({
+        first_name: "Jane",
+        last_name: "Smith",
+      });
+      const auditBuilder = buildBuilder();
+      const client: any = (table: string) => {
+        if (table === "meet_attendees") return attendeeBuilder;
+        if (table === "attendee_payments") return paymentBuilder;
+        if (table === "meets") return meetBuilder;
+        if (table === "users") return userBuilder;
+        if (table === "audit_log") return auditBuilder;
+        return buildBuilder();
+      };
+      client.transaction = jest.fn(async (callback: any) => callback(client));
+      const service = new MeetsService(
+        { getClient: () => client } as unknown as DatabaseService,
+        {} as ObjectStorageService,
+      );
+
+      await service.updateAttendee(
+        "meet-1",
+        "attendee-1",
+        { amountDueCents: 10000, amountPaidCents: 5000 },
+        { paymentAdjustmentUserId: "user-1" },
+      );
+      expect(meetBuilder.leftJoin).toHaveBeenCalledWith(
+        "currencies as c",
+        "c.id",
+        "meets.currency_id",
+      );
+      expect(meetBuilder.first).toHaveBeenCalledWith(
+        "meets.organization_id",
+        "c.code as currency_code",
+      );
+      expect(attendeeBuilder.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amount_due_cents: 10000,
+          amount_paid_cents: 5000,
+          paid_deposit_at: expect.any(Date),
+          paid_full_at: null,
+        }),
+        ["*"],
+      );
+      expect(auditBuilder.insert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          org_id: "org-1",
+          user_id: "user-1",
+          description: expect.stringContaining(
+            "Jane Smith manually changed payment",
+          ),
+        }),
+      );
+      expect(auditBuilder.insert.mock.calls[0][0].description).toBe(
+        `Jane Smith manually changed payment: due ${currencyCode} 100.00 to ${currencyCode} 100.00, paid ${currencyCode} 0.00 to ${currencyCode} 50.00`,
+      );
+      expect(paymentBuilder.insert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          provider: "manual",
+          created_by_user_id: "user-1",
+          amount_cents: 5000,
+          status: "paid",
+        }),
+      );
+    },
+  );
 
   it("marks an attendee paid in full when a manual amount adjustment covers the balance", async () => {
     const attendeeBuilder = buildBuilder();
@@ -1696,7 +1714,10 @@ describe("MeetsService", () => {
     const paymentBuilder = buildBuilder();
     paymentBuilder.first.mockResolvedValue(null);
     const meetBuilder = buildBuilder();
-    meetBuilder.first.mockResolvedValue({ organization_id: "org-1" });
+    meetBuilder.first.mockResolvedValue({
+      organization_id: "org-1",
+      currency_code: "ZAR",
+    });
     const auditBuilder = buildBuilder();
     const client: any = (table: string) => {
       if (table === "meet_attendees") return attendeeBuilder;
@@ -1738,7 +1759,10 @@ describe("MeetsService", () => {
     const paymentBuilder = buildBuilder();
     paymentBuilder.first.mockResolvedValue(null);
     const meetBuilder = buildBuilder();
-    meetBuilder.first.mockResolvedValue({ organization_id: "org-1" });
+    meetBuilder.first.mockResolvedValue({
+      organization_id: "org-1",
+      currency_code: "ZAR",
+    });
     const auditBuilder = buildBuilder();
     const client: any = (table: string) => {
       if (table === "meet_attendees") return attendeeBuilder;

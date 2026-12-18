@@ -29,4 +29,13 @@ describe("AttendeeStatusAlert", () => {
     expect(screen.getByText("Confirmed")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveClass("MuiAlert-filledSuccess");
   });
+
+  it("shows Confirmed - Paid in the status box after full payment", () => {
+    render(
+      <AttendeeStatusAlert status={AttendeeStatusEnum.Confirmed} paymentPaid />,
+    );
+
+    expect(screen.getByText("Confirmed - Paid")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveClass("MuiAlert-filledSuccess");
+  });
 });

@@ -1,4 +1,4 @@
-import { Alert, Button, Stack, Typography } from "@mui/material";
+import { Alert, Button, Stack } from "@mui/material";
 import { useCreateAttendeeStitchPaymentLink } from "../../hooks/useCreateAttendeeStitchPaymentLink";
 
 type AttendeePaymentActionProps = {
@@ -20,11 +20,7 @@ export function AttendeePaymentAction({
   const outstandingCents = Math.max(0, amountDueCents - amountPaidCents);
 
   if (outstandingCents === 0) {
-    return (
-      <Typography color="success.main" fontWeight={700}>
-        Paid
-      </Typography>
-    );
+    return null;
   }
 
   return (

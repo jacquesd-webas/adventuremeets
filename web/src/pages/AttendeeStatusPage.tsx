@@ -200,7 +200,9 @@ export default function AttendeeStatusPage() {
             {shouldShowMeetWall &&
               code &&
               attendeeStatusData?.attendee &&
-              shouldShowAttendingAttendees && (
+              shouldShowAttendingAttendees &&
+              (attendeeStatusData.attendee.amountDueCents ?? 0) >
+                (attendeeStatusData.attendee.amountPaidCents ?? 0) && (
                 <AttendeePaymentAction
                   meetCode={code}
                   attendeeId={attendeeStatusData.attendee.id}

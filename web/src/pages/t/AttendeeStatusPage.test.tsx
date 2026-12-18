@@ -161,6 +161,40 @@ describe("AttendeeStatusPage", () => {
     expect(screen.getByText("description limit 2")).toBeInTheDocument();
   });
 
+  it("does not show a separate paid indicator beneath the wall", async () => {
+    vi.mocked(useFetchMeetAttendeeStatus).mockReturnValue({
+      data: {
+        attendee: {
+          id: "attendee-1",
+          status: "confirmed",
+          amountDueCents: 10000,
+          amountPaidCents: 10000,
+        },
+        attendingAttendees: [],
+      },
+      attendingAttendees: [],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    vi.mocked(useFetchMeetSignup).mockReturnValue({
+      data: {
+        id: "meet-1",
+        name: "Completed Meet",
+        statusId: MeetStatusEnum.Completed,
+        startTime: "2026-04-20T08:00:00.000Z",
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    renderPage();
+
+    expect(await screen.findByText("meet wall meet-1")).toBeInTheDocument();
+    expect(screen.queryByText("payment 10000 / 10000")).not.toBeInTheDocument();
+  });
+
   it("shows the meet wall for closed meets after the start time", async () => {
     vi.mocked(useFetchMeetSignup).mockReturnValue({
       data: {

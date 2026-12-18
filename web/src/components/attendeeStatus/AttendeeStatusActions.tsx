@@ -45,6 +45,10 @@ export function AttendeeStatusActions({
   const paymentRequired =
     amountDueCents > amountPaidCents &&
     attendeeStatus === AttendeeStatusEnum.Confirmed;
+  const paymentPaid =
+    amountDueCents > 0 &&
+    amountPaidCents >= amountDueCents &&
+    attendeeStatus === AttendeeStatusEnum.Confirmed;
   const canShowPayment = [
     AttendeeStatusEnum.Confirmed,
     AttendeeStatusEnum.CheckedIn,
@@ -52,13 +56,13 @@ export function AttendeeStatusActions({
   ].includes(attendeeStatus ?? AttendeeStatusEnum.Pending);
   const hasOutstandingPayment = amountDueCents > amountPaidCents;
   const paymentAction =
-    canShowPayment && meetCode && attendeeId ? (
+    canShowPayment && hasOutstandingPayment && meetCode && attendeeId ? (
       <AttendeePaymentAction
         meetCode={meetCode}
         attendeeId={attendeeId}
         amountDueCents={amountDueCents}
         amountPaidCents={amountPaidCents}
-        inStatusBox={hasOutstandingPayment}
+        inStatusBox
       />
     ) : null;
 
@@ -75,9 +79,9 @@ export function AttendeeStatusActions({
           <AttendeeStatusAlert
             status={attendeeStatus}
             paymentRequired={paymentRequired}
-            actionComponent={hasOutstandingPayment ? paymentAction : null}
+            paymentPaid={paymentPaid}
+            actionComponent={paymentAction}
           />
-          {!hasOutstandingPayment && paymentAction}
 
           <Typography variant="body1">
             You may choose to make changes to your {wording.noun} using any of
