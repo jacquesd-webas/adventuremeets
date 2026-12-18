@@ -91,12 +91,91 @@ export class MeetsController {
     if (!link?.payment_url) {
       throw new BadRequestException("Payment link is no longer available");
     }
-    return link.payment_url as string;
+    const frontendUrl = (
+      process.env.FRONTEND_URL || "http://localhost:5173"
+    ).replace(/\/+$/, "");
+    return `${frontendUrl}/payments/stitch/start/${paymentId}`;
   }
 
   private async getOrganizationLogoUrl(organizationId?: string | null) {
     if (!organizationId) return undefined;
     return this.organizationService.findLogoUrlById(organizationId);
+  }
+
+  private async sendPaymentRequest(
+    meet: MeetDto,
+    attendee: {
+      id: string;
+      email?: string | null;
+      name?: string | null;
+      phone?: string | null;
+      status?: string | null;
+      amountDueCents?: number;
+      amountPaidCents?: number;
+    },
+    logoUrl?: string,
+  ) {
+    const due = Number(attendee.amountDueCents ?? 0);
+    const paid = Number(attendee.amountPaidCents ?? 0);
+    if (
+      !attendee.email ||
+      !meet.shareCode ||
+      !["confirmed", "checked-in", "attended"].includes(
+        attendee.status ?? "",
+      ) ||
+      !Number.isSafeInteger(due) ||
+      !Number.isSafeInteger(paid) ||
+      due <= paid
+    ) {
+      return;
+    }
+
+    const frontendUrl = (
+      process.env.FRONTEND_URL || "http://localhost:5173"
+    ).replace(/\/+$/, "");
+    const statusUrl = `${frontendUrl}/meets/${meet.shareCode}/${attendee.id}`;
+    const amount = `${meet.currencySymbol ?? ""}${((due - paid) / 100).toFixed(2)}`;
+    const subject = `Payment requested for ${meet.name}`;
+    const { text, html } = renderEmailTemplate("meet-message", {
+      meetName: meet.name,
+      attendeeName:
+        attendee.name || attendee.email || attendee.phone || "there",
+      attendeeStatus: attendee.status ?? undefined,
+      startTime: meet.startTime,
+      endTime: meet.endTime,
+      timeZone: meet.timeZone,
+      location: meet.location,
+      statusUrl,
+      paymentUrl: statusUrl,
+      includeStatusUrl: false,
+      organizerName: meet.organizerName || "the organiser",
+      organizerEmail: meet.organizerEmail || "",
+      messageBody: `Please pay ${amount} for ${meet.name}. Use the PAY NOW button below to make your payment.`,
+      logoUrl,
+      isRsvpMode: meet.autoPlacement,
+    });
+    const sender = meetOrganizerSender(meet.organizerName);
+    const messageId = await this.emailService.saveMessage({
+      to: attendee.email,
+      subject,
+      text,
+      html,
+      from: sender.from,
+      meetId: meet.id,
+      attendeeId: attendee.id,
+    });
+    await this.emailService.sendEmail({
+      to: attendee.email,
+      subject,
+      text,
+      html,
+      ...sender,
+      meetId: meet.id,
+      attendeeId: attendee.id,
+      messageReferences: messageId
+        ? [{ messageId, recipient: attendee.email }]
+        : [],
+    });
   }
 
   private async logMeetAuditAction({
@@ -779,6 +858,7 @@ export class MeetsController {
             ? [{ messageId, recipient: attendee.email }]
             : [],
         });
+        await this.sendPaymentRequest(meet, attendee, logoUrl);
         notifiedIds.push(attendee.id);
       }),
     );
@@ -1007,6 +1087,7 @@ export class MeetsController {
         includeStatusUrl: { type: "boolean" },
         sendAsGroup: { type: "boolean" },
         paymentId: { type: "string", format: "uuid" },
+        sendPaymentRequest: { type: "boolean" },
       },
       required: ["subject"],
     },
@@ -1023,6 +1104,7 @@ export class MeetsController {
       includeStatusUrl?: boolean;
       sendAsGroup?: boolean;
       paymentId?: string;
+      sendPaymentRequest?: boolean;
     },
     @User() user?: UserProfile,
   ) {
@@ -1218,6 +1300,27 @@ export class MeetsController {
               (reference) => reference.attendeeId === attendeeId,
             ),
           });
+        }),
+      );
+    }
+
+    if (body.sendPaymentRequest && !body.paymentId) {
+      await Promise.all(
+        Array.from(recipients.keys()).map(async (attendeeId) => {
+          const attendee = await this.meetsService.getAttendeeContactById(
+            attendeeId,
+            id,
+          );
+          await this.sendPaymentRequest(
+            meet,
+            {
+              id: attendeeId,
+              ...attendee,
+              amountDueCents: Number(attendee.amount_due_cents ?? 0),
+              amountPaidCents: Number(attendee.amount_paid_cents ?? 0),
+            },
+            logoUrl,
+          );
         }),
       );
     }

@@ -21,6 +21,21 @@ export class StitchPaymentsService {
     private readonly auth: AuthService,
   ) {}
 
+  async getLinkContext(paymentId: string) {
+    const link = await this.repository.findLinkContext(paymentId);
+    if (!link) throw new NotFoundException("Payment link not found");
+    const canOpen =
+      link.status === "pending" &&
+      link.payment_url &&
+      (!link.expires_at || new Date(link.expires_at).getTime() > Date.now());
+    return {
+      meetCode: link.share_code,
+      attendeeId: link.attendee_id,
+      status: link.status,
+      link: canOpen ? link.payment_url : null,
+    };
+  }
+
   async createLink(user: UserProfile, meetId: string, attendeeId: string) {
     const attendee = await this.repository.findAttendee(meetId, attendeeId);
     if (!attendee) throw new NotFoundException("Attendee not found");
@@ -133,7 +148,7 @@ export class StitchPaymentsService {
     }
   }
 
-  async handleCallback(
+  async handleNotification(
     rawBody: Buffer | undefined,
     headers: Record<string, string | string[] | undefined>,
   ) {

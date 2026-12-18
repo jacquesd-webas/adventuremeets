@@ -506,7 +506,9 @@ describe("ManageAttendeesModal", () => {
     expect(screen.getByText("Message modal")).toBeInTheDocument();
     expect(screen.getByText("Payment requested for Hike")).toBeInTheDocument();
     expect(
-      screen.getByText(/https:\/\/express\.stitch\.money\/link/),
+      screen.getByText(
+        /\/payments\/stitch\/start\/bacbd553-0dd4-48b0-8ad5-2e62afef2337/,
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByText("bacbd553-0dd4-48b0-8ad5-2e62afef2337"),
@@ -747,24 +749,28 @@ describe("ManageAttendeesModal", () => {
       subject: "Invitation: River Hike",
       text: "You have been invited to join this meet. Please open your meet link to confirm or update your attendance.",
       attendeeIds: ["invited-1"],
+      sendPaymentRequest: true,
     });
     expect(notifyAttendeeAsync).toHaveBeenNthCalledWith(2, {
       meetId: "m1",
       subject: "Confirmed: River Hike",
       text: "Confirmed custom body",
       attendeeIds: ["confirmed-1"],
+      sendPaymentRequest: true,
     });
     expect(notifyAttendeeAsync).toHaveBeenNthCalledWith(3, {
       meetId: "m1",
       subject: "Waitlist: River Hike",
       text: "Waitlisted custom body",
       attendeeIds: ["waitlisted-1"],
+      sendPaymentRequest: true,
     });
     expect(notifyAttendeeAsync).toHaveBeenNthCalledWith(4, {
       meetId: "m1",
       subject: "Update: River Hike",
       text: "Rejected custom body",
       attendeeIds: ["rejected-1"],
+      sendPaymentRequest: true,
     });
   });
 

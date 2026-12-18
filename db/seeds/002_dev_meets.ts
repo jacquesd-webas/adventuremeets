@@ -353,7 +353,7 @@ export async function seed(knex: Knex): Promise<void> {
         attendee_id: manualAttendee.id,
         user_id: alice.id,
         description:
-          "Alice manually changed payment: due 4500 to 4500 cents, paid 0 to 1500 cents",
+          "Alice manually changed payment: due ZAR 45.00 to ZAR 45.00, paid ZAR 0.00 to ZAR 15.00",
       },
       {
         org_id: primaryOrg.id,

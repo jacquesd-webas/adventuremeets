@@ -35,7 +35,9 @@ export function AttendeePaymentAction({
               meetCode,
               attendeeId,
             });
-            window.location.assign(result.link);
+            window.location.assign(
+              `/payments/stitch/start/${encodeURIComponent(result.paymentId)}`,
+            );
           } catch {
             // The mutation error is shown below.
           }

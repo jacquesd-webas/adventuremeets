@@ -30,23 +30,28 @@ export function useUpdateAttendeeStatus() {
       subject,
       text,
     }) => {
+      const updated = await api.patch(
+        `/meets/${meetId}/attendees/${attendeeId}`,
+        {
+          status,
+          amountDueCents,
+        },
+      );
       if (sendMessage) {
         const res = await notifyAttendeeAsync({
           meetId,
           subject: subject?.trim() || "",
           text: text ?? "",
           attendeeIds: [attendeeId],
+          sendPaymentRequest: true,
         });
         if (!res) {
           throw new Error("Failed to send notification to attendee");
         }
       }
-      return api.patch(`/meets/${meetId}/attendees/${attendeeId}`, {
-        status,
-        amountDueCents,
-      });
+      return updated;
     },
-    onSuccess: (_data, { meetId, attendeeId }) => {
+    onSettled: (_data, _error, { meetId, attendeeId }) => {
       queryClient.invalidateQueries({ queryKey: ["meet-attendees", meetId] });
       queryClient.invalidateQueries({
         queryKey: attendeeMessageQueryKeys.attendee(meetId, attendeeId),

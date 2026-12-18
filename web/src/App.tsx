@@ -27,6 +27,12 @@ const OrganisationsPage = lazy(() => import("./pages/OrganisationsPage"));
 const MembersPage = lazy(() => import("./pages/MembersPage"));
 const TemplatesPage = lazy(() => import("./pages/TemplatesPage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
+const StitchPaymentStartPage = lazy(
+  () => import("./pages/StitchPaymentStartPage"),
+);
+const StitchPaymentCallbackPage = lazy(
+  () => import("./pages/StitchPaymentCallbackPage"),
+);
 
 function withPageLoader(element: ReactNode) {
   return <Suspense fallback={<FullPageSpinner />}>{element}</Suspense>;
@@ -85,6 +91,14 @@ function App() {
       <Route
         path="/meets/:code/:attendeeId"
         element={withPageLoader(<AttendeeStatusPage />)}
+      />
+      <Route
+        path="/payments/stitch/start/:paymentId"
+        element={withPageLoader(<StitchPaymentStartPage />)}
+      />
+      <Route
+        path="/payments/stitch/callback"
+        element={withPageLoader(<StitchPaymentCallbackPage />)}
       />
       <Route
         path="/meets/:code"

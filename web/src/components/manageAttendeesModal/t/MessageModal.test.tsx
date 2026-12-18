@@ -350,6 +350,7 @@ describe("MessageModal", () => {
         markNotified: true,
         includeStatusUrl: true,
         sendAsGroup: false,
+        sendPaymentRequest: true,
       });
     });
   });
@@ -387,6 +388,7 @@ describe("MessageModal", () => {
         markNotified: true,
         includeStatusUrl: true,
         sendAsGroup: false,
+        sendPaymentRequest: true,
       });
     });
   });
@@ -666,6 +668,7 @@ describe("MessageModal", () => {
         markNotified: true,
         includeStatusUrl: true,
         sendAsGroup: false,
+        sendPaymentRequest: true,
       });
       expect(notifyAttendeeAsync).toHaveBeenCalledTimes(1);
     });
@@ -841,6 +844,7 @@ describe("MessageModal", () => {
         markNotified: true,
         includeStatusUrl: true,
         sendAsGroup: false,
+        sendPaymentRequest: true,
       });
       expect(notifyAttendeeAsync).toHaveBeenNthCalledWith(2, {
         meetId: "m1",
@@ -850,6 +854,7 @@ describe("MessageModal", () => {
         markNotified: true,
         includeStatusUrl: true,
         sendAsGroup: false,
+        sendPaymentRequest: true,
       });
       expect(notifyAttendeeAsync).toHaveBeenNthCalledWith(3, {
         meetId: "m1",
@@ -859,6 +864,7 @@ describe("MessageModal", () => {
         markNotified: true,
         includeStatusUrl: true,
         sendAsGroup: false,
+        sendPaymentRequest: true,
       });
     });
   });

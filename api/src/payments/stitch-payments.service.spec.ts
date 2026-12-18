@@ -9,6 +9,7 @@ describe("StitchPaymentsService", () => {
   const repository = {
     findAttendee: jest.fn(),
     findAttendeeByStatusLink: jest.fn(),
+    findLinkContext: jest.fn(),
     findOpenLink: jest.fn(),
     expireOldLinks: jest.fn(),
     supersedeOpenLinks: jest.fn(),
@@ -65,6 +66,42 @@ describe("StitchPaymentsService", () => {
       expect.objectContaining({ linkId: "link-1" }),
     );
     expect(repository.supersedeOpenLinks).toHaveBeenCalledWith("attendee-1");
+  });
+
+  it("returns the meet and attendee for a payment reference without treating the return as payment", async () => {
+    (repository.findLinkContext as jest.Mock).mockResolvedValue({
+      attendee_id: "attendee-1",
+      share_code: "share-1",
+      status: "pending",
+      payment_url: "https://express.stitch.money/pay",
+      expires_at: null,
+    });
+
+    await expect(service.getLinkContext("payment-1")).resolves.toEqual({
+      meetCode: "share-1",
+      attendeeId: "attendee-1",
+      status: "pending",
+      link: "https://express.stitch.money/pay",
+    });
+    expect(repository.applyPaidPayment).not.toHaveBeenCalled();
+    expect(repository.recordVerifiedCallback).not.toHaveBeenCalled();
+  });
+
+  it("keeps the application link available after payment without reopening checkout", async () => {
+    (repository.findLinkContext as jest.Mock).mockResolvedValue({
+      attendee_id: "attendee-1",
+      share_code: "share-1",
+      status: "paid",
+      payment_url: "https://express.stitch.money/pay",
+      expires_at: null,
+    });
+
+    await expect(service.getLinkContext("payment-1")).resolves.toEqual({
+      meetCode: "share-1",
+      attendeeId: "attendee-1",
+      status: "paid",
+      link: null,
+    });
   });
 
   it("does not let a non-organiser create an attendee payment link", async () => {
@@ -144,7 +181,7 @@ describe("StitchPaymentsService", () => {
     expect(client.createPaymentLink).not.toHaveBeenCalled();
   });
 
-  it("verifies the callback signature before applying a payment", async () => {
+  it("verifies the webhook signature before applying a payment", async () => {
     const secret = `whsec_${Buffer.from("test-signing-key").toString("base64")}`;
     const body = Buffer.from(
       JSON.stringify({
@@ -166,7 +203,7 @@ describe("StitchPaymentsService", () => {
     (repository.applyPaidPayment as jest.Mock).mockResolvedValue("applied");
 
     await expect(
-      service.handleCallback(body, {
+      service.handleNotification(body, {
         "svix-id": id,
         "svix-timestamp": timestamp,
         "svix-signature": `v1,${signature}`,
@@ -181,7 +218,7 @@ describe("StitchPaymentsService", () => {
     expect(repository.recordVerifiedCallback).toHaveBeenCalledTimes(1);
 
     await expect(
-      service.handleCallback(body, {
+      service.handleNotification(body, {
         "svix-id": id,
         "svix-timestamp": timestamp,
         "svix-signature": "v1,bad",
@@ -192,7 +229,7 @@ describe("StitchPaymentsService", () => {
       .update(`${id}.${oldTimestamp}.${body.toString()}`)
       .digest("base64");
     await expect(
-      service.handleCallback(body, {
+      service.handleNotification(body, {
         "svix-id": id,
         "svix-timestamp": oldTimestamp,
         "svix-signature": `v1,${oldSignature}`,

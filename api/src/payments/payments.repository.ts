@@ -5,6 +5,23 @@ import { DatabaseService } from "../database/database.service";
 export class PaymentsRepository {
   constructor(private readonly database: DatabaseService) {}
 
+  findLinkContext(merchantReference: string) {
+    return this.database
+      .getClient()("attendee_payments as p")
+      .join("meets as m", "m.id", "p.meet_id")
+      .where({
+        "p.merchant_reference": merchantReference,
+        "p.provider": "stitch",
+      })
+      .first(
+        "p.attendee_id",
+        "p.status",
+        "p.payment_url",
+        "p.expires_at",
+        "m.share_code",
+      );
+  }
+
   findPendingLinkForAttendee(
     meetId: string,
     attendeeId: string,

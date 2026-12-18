@@ -689,7 +689,8 @@ export function MessageModal({
             markNotified: job.markNotified,
             includeStatusUrl: job.includeStatusUrl,
             sendAsGroup: job.sendAsGroup,
-            paymentId,
+            ...(paymentId ? { paymentId } : {}),
+            ...(autoResponse ? { sendPaymentRequest: true } : {}),
           });
 
           setSendProgress((current) =>

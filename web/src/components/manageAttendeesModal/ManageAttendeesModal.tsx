@@ -568,6 +568,7 @@ export function ManageAttendeesModal({
           subject,
           text: content,
           attendeeIds: ids,
+          sendPaymentRequest: true,
         });
       }
       await refetch();
@@ -666,7 +667,6 @@ export function ManageAttendeesModal({
   const handlePaymentLinkReady = ({
     attendeeId,
     paymentId,
-    link,
   }: {
     attendeeId: string;
     paymentId: string;
@@ -680,13 +680,14 @@ export function ManageAttendeesModal({
         Number(attendee.amountPaidCents ?? 0),
     );
     const amount = `${meet.currencySymbol ?? "R"}${(outstandingCents / 100).toFixed(2)}`;
+    const checkoutUrl = `${window.location.origin}/payments/stitch/start/${encodeURIComponent(paymentId)}`;
     openMessageModal({
       attendeeIds: [attendeeId],
       defaultSubject: `Payment requested for ${meet.name}`,
       defaultBody:
         `Hi ${attendeeLabel(attendee)},\n\n` +
         `Please pay ${amount} for ${meet.name}.\n\n` +
-        `Payment link: ${link}\n\n` +
+        `Payment link: ${checkoutUrl}\n\n` +
         "You can also use the PAY NOW button below.",
       includeStatusUrl: false,
       paymentId,

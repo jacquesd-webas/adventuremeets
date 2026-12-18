@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Get,
   Param,
+  ParseUUIDPipe,
   Post,
   RawBodyRequest,
   Req,
@@ -20,6 +22,12 @@ import { StitchPaymentsService } from "./stitch-payments.service";
 export class StitchPaymentsController {
   constructor(private readonly payments: StitchPaymentsService) {}
 
+  @Public()
+  @Get("links/:paymentId")
+  getLinkContext(@Param("paymentId", ParseUUIDPipe) paymentId: string) {
+    return this.payments.getLinkContext(paymentId);
+  }
+
   @ApiBearerAuth()
   @Post("links")
   createLink(@Body() dto: CreateStitchLinkDto, @User() user?: UserProfile) {
@@ -37,8 +45,8 @@ export class StitchPaymentsController {
   }
 
   @Public()
-  @Post("callback")
-  callback(@Req() request: RawBodyRequest<Request>) {
-    return this.payments.handleCallback(request.rawBody, request.headers);
+  @Post("notify")
+  notify(@Req() request: RawBodyRequest<Request>) {
+    return this.payments.handleNotification(request.rawBody, request.headers);
   }
 }

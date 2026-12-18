@@ -782,6 +782,8 @@ describe("MeetsController", () => {
           email: "confirmed@example.com",
           name: "Confirmed Casey",
           status: "confirmed",
+          amountDueCents: 10000,
+          amountPaidCents: 5000,
         },
         {
           id: "attendee-2",
@@ -812,8 +814,16 @@ describe("MeetsController", () => {
       status_id: 4,
     });
 
-    expect(emailService.sendEmail).toHaveBeenCalledTimes(2);
-    expect(emailService.saveMessage).toHaveBeenCalledTimes(2);
+    expect(emailService.sendEmail).toHaveBeenCalledTimes(3);
+    expect(emailService.saveMessage).toHaveBeenCalledTimes(3);
+    expect(emailService.sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "confirmed@example.com",
+        subject: "Payment requested for Sunrise Hike",
+        text: expect.stringContaining("50.00"),
+        html: expect.stringContaining(">PAY NOW</a"),
+      }),
+    );
     expect(emailService.sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         from: "organiser@example.com",
@@ -825,7 +835,7 @@ describe("MeetsController", () => {
     );
     expect(meetsService.updateAttendeesNotified).toHaveBeenCalledWith(
       "meet-1",
-      ["attendee-1", "attendee-2"],
+      expect.arrayContaining(["attendee-1", "attendee-2"]),
     );
   });
 
@@ -1462,9 +1472,57 @@ describe("MeetsController", () => {
     expect(emailService.saveMessage).not.toHaveBeenCalled();
   });
 
+  it("sends a payment request with a status notification only when a balance is due", async () => {
+    process.env.MAIL_DOMAIN = "example.com";
+    (meetsService.findOne as jest.Mock).mockResolvedValue({
+      ...meet,
+      currencySymbol: "R",
+    });
+    (meetsService.getAttendeeContactById as jest.Mock).mockImplementation(
+      async (attendeeId: string) => ({
+        name: attendeeId,
+        email: `${attendeeId}@example.com`,
+        status: "confirmed",
+        amount_due_cents: 10000,
+        amount_paid_cents: attendeeId === "attendee-1" ? 5000 : 10000,
+      }),
+    );
+    setRoles({ organizer: true });
+
+    await controller.messageAttendees(
+      "meet-1",
+      {
+        attendeeIds: ["attendee-1", "attendee-2"],
+        subject: "Your status",
+        text: "You are confirmed.",
+        sendPaymentRequest: true,
+      },
+      user,
+    );
+
+    expect(emailService.sendEmail).toHaveBeenCalledTimes(3);
+    expect(emailService.sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "attendee-1@example.com",
+        subject: "Payment requested for Sunrise Hike",
+        text: expect.stringContaining("R50.00"),
+        html: expect.stringContaining(
+          'href="http://localhost:5173/meets/share-123/attendee-1"',
+        ),
+      }),
+    );
+    expect(emailService.sendEmail).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "attendee-2@example.com",
+        subject: "Payment requested for Sunrise Hike",
+      }),
+    );
+  });
+
   it("previews and sends a payment request with a PAY NOW button for the selected attendee", async () => {
     const paymentId = "bacbd553-0dd4-48b0-8ad5-2e62afef2337";
     const paymentUrl = "https://express.stitch.money/pay-test";
+    const checkoutUrl = `http://localhost:5173/payments/stitch/start/${paymentId}`;
     process.env.MAIL_DOMAIN = "example.com";
     (meetsService.findOne as jest.Mock).mockResolvedValue(meet);
     (meetsService.getAttendeeContactById as jest.Mock).mockResolvedValue({
@@ -1491,14 +1549,14 @@ describe("MeetsController", () => {
       { messages: [message] },
       user,
     );
-    expect(preview.previews[0].html).toContain(`href="${paymentUrl}"`);
+    expect(preview.previews[0].html).toContain(`href="${checkoutUrl}"`);
     expect(preview.previews[0].html).toContain(">PAY NOW</a");
 
     await controller.messageAttendees("meet-1", message, user);
     expect(emailService.sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: "alex@example.com",
-        html: expect.stringContaining(`href="${paymentUrl}"`),
+        html: expect.stringContaining(`href="${checkoutUrl}"`),
       }),
     );
     expect(paymentsRepository.findPendingLinkForAttendee).toHaveBeenCalledWith(

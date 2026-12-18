@@ -987,7 +987,14 @@ export class MeetsService {
       .getClient()("meet_attendees")
       .where({ id: attendeeId });
     if (meetId) query.andWhere({ meet_id: meetId });
-    const attendee = await query.first("email", "phone", "name", "status");
+    const attendee = await query.first(
+      "email",
+      "phone",
+      "name",
+      "status",
+      "amount_due_cents",
+      "amount_paid_cents",
+    );
     if (!attendee) {
       throw new NotFoundException("Attendee not found");
     }
